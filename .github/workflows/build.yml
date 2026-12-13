@@ -1,5 +1,5 @@
-# OpenGate. Эта строка-комментарий защищает файл от лишнего пробела в начале при вставке с телефона.
-name: Build OpenGate
+# E.X.P.O Mobile. Эта строка-комментарий защищает файл от лишнего пробела в начале при вставке с телефона.
+name: Build E.X.P.O Mobile APK
 
 on:
   push:
@@ -10,399 +10,2217 @@ permissions:
 
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-java@v4
         with:
-          dotnet-version: "8.0.x"
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Install Android SDK platform
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" || true
 
       - name: Create project files
-        shell: bash
         run: |
-          mkdir -p OpenGate OpenGate/ui
-          cat > OpenGate/OpenGate.csproj <<'EOF_FILE'
-          <Project Sdk="Microsoft.NET.Sdk">
-
-            <PropertyGroup>
-              <OutputType>WinExe</OutputType>
-              <TargetFramework>net8.0-windows</TargetFramework>
-              <Nullable>enable</Nullable>
-              <ImplicitUsings>enable</ImplicitUsings>
-              <UseWindowsForms>true</UseWindowsForms>
-              <ApplicationManifest>app.manifest</ApplicationManifest>
-              <AssemblyName>OpenGate</AssemblyName>
-              <RootNamespace>OpenGate</RootNamespace>
-              <Version>0.1.0</Version>
-              <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
-              <DebugType>none</DebugType>
-            </PropertyGroup>
-
-            <ItemGroup>
-              <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
-              <Content Include="ui\**\*" CopyToOutputDirectory="PreserveNewest" />
-            </ItemGroup>
-
-          </Project>
+          mkdir -p dnspicker dnspicker/app dnspicker/app/src/main dnspicker/app/src/main/java/com/example/dnspicker dnspicker/app/src/main/res/drawable dnspicker/app/src/main/res/xml dnspicker/app/src/main/res/mipmap-anydpi-v26 dnspicker/app/src/main/res/mipmap-mdpi
+          cat > dnspicker/settings.gradle.kts <<'EOF_FILE'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "EXPO-Mobile"
+          include(":app")
           EOF_FILE
-          cat > OpenGate/app.manifest <<'EOF_FILE'
+          cat > dnspicker/build.gradle.kts <<'EOF_FILE'
+          plugins {
+              id("com.android.application") version "8.5.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          EOF_FILE
+          cat > dnspicker/gradle.properties <<'EOF_FILE'
+          org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8
+          kotlin.code.style=official
+          EOF_FILE
+          cat > dnspicker/app/build.gradle.kts <<'EOF_FILE'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+
+          android {
+              namespace = "com.example.dnspicker"
+              compileSdk = 34
+
+              defaultConfig {
+                  applicationId = "com.example.dnspicker"
+                  minSdk = 24
+                  targetSdk = 34
+                  versionCode = 4
+                  versionName = "1.2.1"
+              }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+          EOF_FILE
+          cat > dnspicker/app/src/main/AndroidManifest.xml <<'EOF_FILE'
           <?xml version="1.0" encoding="utf-8"?>
-          <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
-            <assemblyIdentity version="1.0.0.0" name="OpenGate.app" />
-            <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
-              <security>
-                <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">
-                  <requestedExecutionLevel level="requireAdministrator" uiAccess="false" />
-                </requestedPrivileges>
-              </security>
-            </trustInfo>
-            <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
-              <application>
-                <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}" />
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <uses-permission android:name="android.permission.INTERNET" />
+              <!-- Выдаётся один раз через ADB, см. вкладку «Инструкция» в приложении -->
+              <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+              <application
+                  android:allowBackup="false"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher"
+                  android:label="E.X.P.O Mobile"
+                  android:networkSecurityConfig="@xml/network_security"
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:configChanges="orientation|screenSize|keyboardHidden"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+
+                  <service
+                      android:name=".DnsVpnService"
+                      android:exported="false"
+                      android:permission="android.permission.BIND_VPN_SERVICE">
+                      <intent-filter>
+                          <action android:name="android.net.VpnService" />
+                      </intent-filter>
+                  </service>
+
+                  <service
+                      android:name=".WatchService"
+                      android:exported="false"
+                      android:foregroundServiceType="specialUse">
+                      <property
+                          android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                          android:value="dns_failover_monitor" />
+                  </service>
+                  <service
+                      android:name=".DnsTileService"
+                      android:exported="true"
+                      android:icon="@drawable/ic_stat_dns"
+                      android:label="E.X.P.O Mobile"
+                      android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+                      <intent-filter>
+                          <action android:name="android.service.quicksettings.action.QS_TILE" />
+                      </intent-filter>
+                  </service>
+                  <service
+                      android:name=".TgSyncJob"
+                      android:exported="false"
+                      android:permission="android.permission.BIND_JOB_SERVICE" />
               </application>
-            </compatibility>
-            <application xmlns="urn:schemas-microsoft-com:asm.v3">
-              <windowsSettings>
-                <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/pm</dpiAware>
-                <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2</dpiAwareness>
-              </windowsSettings>
-            </application>
-          </assembly>
+          </manifest>
           EOF_FILE
-          cat > OpenGate/Program.cs <<'EOF_FILE'
-          namespace OpenGate;
+          cat > dnspicker/app/src/main/java/com/example/dnspicker/MainActivity.kt <<'EOF_FILE'
+          package com.example.dnspicker
 
-          static class Program
-          {
-              [STAThread]
-              static void Main()
-              {
-                  using var mutex = new Mutex(true, "OpenGate.SingleInstance", out bool created);
-                  if (!created)
-                  {
-                      MessageBox.Show("OpenGate уже запущен. Посмотри в панели задач.", "OpenGate");
-                      return;
+          import android.app.Activity
+          import android.content.ClipData
+          import android.content.ClipboardManager
+          import android.content.Context
+          import android.content.Intent
+          import android.content.pm.PackageManager
+          import android.content.res.ColorStateList
+          import android.graphics.Canvas
+          import android.graphics.Color
+          import android.graphics.Paint
+          import android.graphics.RadialGradient
+          import android.graphics.Shader
+          import android.graphics.Typeface
+          import android.graphics.drawable.ColorDrawable
+          import android.graphics.drawable.Drawable
+          import android.graphics.drawable.GradientDrawable
+          import android.graphics.drawable.LayerDrawable
+          import android.graphics.drawable.RippleDrawable
+          import android.net.VpnService
+          import android.os.Build
+          import android.os.Bundle
+          import android.provider.Settings
+          import android.text.InputType
+          import android.text.TextUtils
+          import android.view.Gravity
+          import android.view.View
+          import android.view.ViewGroup
+          import android.widget.EditText
+          import android.widget.FrameLayout
+          import android.widget.LinearLayout
+          import android.widget.ProgressBar
+          import android.widget.ScrollView
+          import android.widget.Switch
+          import android.widget.TextView
+          import android.widget.Toast
+          import java.util.concurrent.Executors
+
+          class MainActivity : Activity() {
+
+              private enum class State { UNKNOWN, CHECKING, OK, FAIL }
+
+              private class Entry(val server: String) {
+                  var state = State.UNKNOWN
+                  var ms = 0L
+              }
+
+              private val red = Color.parseColor("#E4262F")
+              private val ink = Color.parseColor("#1B1B1F")
+              private val gray = Color.parseColor("#7A7A84")
+              private val green = Color.parseColor("#2BB673")
+
+              private val prefs by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
+              private val executor = Executors.newCachedThreadPool()
+
+              private var entries: List<Entry> = emptyList()
+
+              @Volatile
+              private var busy = false
+              private var editing = false
+              private var pendingDns: String? = null
+              private var localNote: String? = null
+
+              private lateinit var mainPage: LinearLayout
+              private lateinit var helpPage: LinearLayout
+              private lateinit var tabMain: TextView
+              private lateinit var tabHelp: TextView
+              private lateinit var tabTg: TextView
+              private lateinit var tgPage: LinearLayout
+              private lateinit var tgStatus: TextView
+              private lateinit var modeVpn: TextView
+              private lateinit var modePd: TextView
+              private lateinit var modeHint: TextView
+              private lateinit var permStatus: TextView
+              private lateinit var connectFoundBtn: TextView
+              private lateinit var checkAllBtn: TextView
+
+              @Volatile
+              private var checkGen = 0
+
+              private lateinit var headlineView: TextView
+              private lateinit var subView: TextView
+              private lateinit var noteView: TextView
+              private lateinit var mainButton: TextView
+              private lateinit var autoSwitch: Switch
+              private lateinit var rowsBox: LinearLayout
+              private lateinit var progress: ProgressBar
+              private lateinit var editBox: LinearLayout
+              private lateinit var domainInput: EditText
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  setupWindow()
+                  loadEntries()
+
+                  val frame = FrameLayout(this)
+                  frame.setBackgroundColor(Color.WHITE)
+                  frame.addView(BlobView(this), FrameLayout.LayoutParams(MATCH, MATCH))
+
+                  val scroll = ScrollView(this)
+                  scroll.isVerticalScrollBarEnabled = false
+                  frame.addView(scroll, FrameLayout.LayoutParams(MATCH, MATCH))
+
+                  val col = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(dp(16), dp(12), dp(16), dp(32))
                   }
-                  ApplicationConfiguration.Initialize();
-                  Application.Run(new MainForm());
-              }
-          }
-          EOF_FILE
-          cat > OpenGate/Paths.cs <<'EOF_FILE'
-          namespace OpenGate;
+                  scroll.addView(col, ViewGroup.LayoutParams(MATCH, WRAP))
 
-          /// <summary>Где программа хранит свои файлы. Всё лежит в %LocalAppData%\OpenGate.</summary>
-          static class Paths
-          {
-              public static readonly string Root = Path.Combine(
-                  Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OpenGate");
-
-              public static string Lists => Path.Combine(Root, "lists");
-              public static string WebData => Path.Combine(Root, "webview");
-              public static string Ui => Path.Combine(AppContext.BaseDirectory, "ui");
-
-              public static void EnsureDirs()
-              {
-                  Directory.CreateDirectory(Root);
-                  Directory.CreateDirectory(Lists);
-                  Directory.CreateDirectory(WebData);
-              }
-          }
-          EOF_FILE
-          cat > OpenGate/ExclusionFiles.cs <<'EOF_FILE'
-          using System.Text;
-          using System.Text.RegularExpressions;
-
-          namespace OpenGate;
-
-          /// <summary>
-          /// Пишет файлы исключений для winws: exclude-hosts.txt (--hostlist-exclude)
-          /// и exclude-ips.txt (--ipset-exclude). Любую строку, которая не похожа на домен
-          /// или IP-адрес, выбрасывает: так в файл не попадёт мусор, который сломает запуск.
-          /// </summary>
-          static class ExclusionFiles
-          {
-              static readonly Regex Host = new(@"^[a-z0-9]([a-z0-9._-]*[a-z0-9])?$", RegexOptions.Compiled);
-              static readonly Regex Ip4 = new(@"^\d{1,3}(\.\d{1,3}){3}(/\d{1,2})?$", RegexOptions.Compiled);
-              static readonly Regex Ip6 = new(@"^[0-9a-f:]{2,39}(/\d{1,3})?$", RegexOptions.Compiled);
-
-              public static string HostsPath => Path.Combine(Paths.Lists, "exclude-hosts.txt");
-              public static string IpsPath => Path.Combine(Paths.Lists, "exclude-ips.txt");
-
-              public static (int Hosts, int Ips) Save(string hostsText, string ipsText)
-              {
-                  var hosts = Clean(hostsText, l => l.Length <= 253 && Host.IsMatch(l));
-                  var ips = Clean(ipsText, l => Ip4.IsMatch(l) || (l.Contains(':') && Ip6.IsMatch(l)));
-                  Paths.EnsureDirs();
-                  WriteAtomic(HostsPath, hosts);
-                  WriteAtomic(IpsPath, ips);
-                  return (hosts.Count, ips.Count);
-              }
-
-              static List<string> Clean(string text, Func<string, bool> accept) =>
-                  text.Split('\n')
-                      .Select(l => l.Trim().ToLowerInvariant())
-                      .Where(l => l.Length > 0 && accept(l))
-                      .Distinct()
-                      .ToList();
-
-              // Сначала пишем во временный файл, потом подменяем: так winws никогда не прочтёт половину файла.
-              static void WriteAtomic(string path, List<string> lines)
-              {
-                  string content = lines.Count == 0 ? "" : string.Join("\n", lines) + "\n";
-                  string tmp = path + ".tmp";
-                  File.WriteAllText(tmp, content, new UTF8Encoding(false));
-                  File.Move(tmp, path, true);
-              }
-          }
-          EOF_FILE
-          cat > OpenGate/Report.cs <<'EOF_FILE'
-          using System.Diagnostics;
-          using System.Runtime.InteropServices;
-          using System.Security.Principal;
-          using System.Text.RegularExpressions;
-          using Microsoft.Web.WebView2.Core;
-
-          namespace OpenGate;
-
-          /// <summary>Текстовый отчёт о компьютере. Человек нажимает кнопку и отправляет текст тому, кто чинит.</summary>
-          static class Report
-          {
-              public static string Build()
-              {
-                  var v = Environment.OSVersion.Version;
-                  string win = v.Build >= 22000 ? "Windows 11" : "Windows 10";
-                  var lines = new List<string>
-                  {
-                      "OpenGate " + (typeof(Report).Assembly.GetName().Version?.ToString(3) ?? "?"),
-                      $"{win}, сборка {v.Build}, {RuntimeInformation.OSArchitecture}",
-                      "Права администратора: " + (IsAdmin() ? "да" : "нет"),
-                      "WebView2: " + WebView2Version(),
-                      "Метки времени TCP (нужны стратегиям с ts): " + TcpTimestamps(),
-                      "winws запущен: " + (Process.GetProcessesByName("winws").Length > 0 ? "да" : "нет"),
-                      "Файлы исключений: " + Describe(ExclusionFiles.HostsPath) + "; " + Describe(ExclusionFiles.IpsPath),
-                      "Время отчёта: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
-                  };
-                  return string.Join(Environment.NewLine, lines);
-              }
-
-              static bool IsAdmin()
-              {
-                  try { return new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator); }
-                  catch { return false; }
-              }
-
-              static string WebView2Version()
-              {
-                  try { return CoreWebView2Environment.GetAvailableBrowserVersionString(); }
-                  catch { return "не найден"; }
-              }
-
-              static string Describe(string path)
-              {
-                  try
-                  {
-                      if (!File.Exists(path)) return Path.GetFileName(path) + " нет";
-                      int n = File.ReadAllLines(path).Length;
-                      return $"{Path.GetFileName(path)} {n} строк";
+                  // ---------- вкладки ----------
+                  val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                  tabMain = chip("Главная") { selectTab(0) }
+                  tabTg = chip("Telegram") { selectTab(2) }
+                  tabHelp = chip("Инструкция") { selectTab(1) }
+                  tabs.addView(tabMain, LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = dp(4) })
+                  tabs.addView(tabTg, LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(4); rightMargin = dp(4) })
+                  tabs.addView(tabHelp, LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(4) })
+                  col.addView(tabs, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(12) })
+                  mainPage = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                  helpPage = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      visibility = View.GONE
                   }
-                  catch { return Path.GetFileName(path) + " не читается"; }
+                  tgPage = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      visibility = View.GONE
+                  }
+                  col.addView(mainPage, LinearLayout.LayoutParams(MATCH, WRAP))
+                  col.addView(tgPage, LinearLayout.LayoutParams(MATCH, WRAP))
+                  col.addView(helpPage, LinearLayout.LayoutParams(MATCH, WRAP))
+
+                  // ---------- красная карточка статуса ----------
+                  val statusCard = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      background = LayerDrawable(arrayOf<Drawable>(redGradient(), glossGradient()))
+                      setPadding(dp(22), dp(20), dp(22), dp(22))
+                  }
+                  statusCard.addView(TextView(this).apply {
+                      text = "E.X.P.O MOBILE"
+                      textSize = 12f
+                      letterSpacing = 0.18f
+                      setTextColor(Color.argb(200, 255, 255, 255))
+                      setTypeface(null, Typeface.BOLD)
+                  })
+                  headlineView = TextView(this).apply {
+                      textSize = 30f
+                      setTextColor(Color.WHITE)
+                      setTypeface(null, Typeface.BOLD)
+                      setPadding(0, dp(10), 0, 0)
+                  }
+                  subView = TextView(this).apply {
+                      textSize = 15f
+                      setTextColor(Color.argb(235, 255, 255, 255))
+                      setPadding(0, dp(4), 0, 0)
+                  }
+                  noteView = TextView(this).apply {
+                      textSize = 13f
+                      setTextColor(Color.argb(210, 255, 255, 255))
+                      setPadding(0, dp(8), 0, 0)
+                      visibility = View.GONE
+                  }
+                  mainButton = pill("", Color.WHITE, red) { onMainButton() }
+                  statusCard.addView(headlineView)
+                  statusCard.addView(subView)
+                  statusCard.addView(noteView)
+                  statusCard.addView(
+                      mainButton,
+                      LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(18) }
+                  )
+                  connectFoundBtn = pill(
+                      "Подключить найденный", Color.argb(70, 255, 255, 255), Color.WHITE
+                  ) { connectFound() }
+                  connectFoundBtn.visibility = View.GONE
+                  statusCard.addView(
+                      connectFoundBtn,
+                      LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) }
+                  )
+                  mainPage.addView(statusCard, LinearLayout.LayoutParams(MATCH, WRAP))
+
+                  // ---------- способ подключения ----------
+                  val modeCard = glassCard()
+                  modeCard.addView(TextView(this).apply {
+                      text = "Способ подключения"
+                      textSize = 17f
+                      setTextColor(ink)
+                      setTypeface(null, Typeface.BOLD)
+                  })
+                  val modeRow = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      setPadding(0, dp(12), 0, 0)
+                  }
+                  modeVpn = chip("VPN") { setMode("vpn") }
+                  modePd = chip("Частный DNS") { setMode("pdns") }
+                  modeRow.addView(modeVpn, LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = dp(6) })
+                  modeRow.addView(modePd, LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(6) })
+                  modeCard.addView(modeRow)
+                  modeHint = TextView(this).apply {
+                      textSize = 13f
+                      setTextColor(gray)
+                      setPadding(0, dp(10), 0, 0)
+                  }
+                  modeCard.addView(modeHint)
+                  mainPage.addView(modeCard)
+
+                  // ---------- карточка автопереключения ----------
+                  val autoCard = glassCard()
+                  val autoRow = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                  }
+                  val autoTexts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                  autoTexts.addView(TextView(this).apply {
+                      text = "Автопереключение"
+                      textSize = 17f
+                      setTextColor(ink)
+                      setTypeface(null, Typeface.BOLD)
+                  })
+                  autoTexts.addView(TextView(this).apply {
+                      text = "Если DNS перестанет отвечать, приложение само найдёт следующий рабочий"
+                      textSize = 13f
+                      setTextColor(gray)
+                      setPadding(0, dp(2), dp(12), 0)
+                  })
+                  autoSwitch = Switch(this).apply {
+                      val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+                      thumbTintList = ColorStateList(states, intArrayOf(red, Color.WHITE))
+                      trackTintList = ColorStateList(
+                          states,
+                          intArrayOf(Color.argb(110, 228, 38, 47), Color.argb(60, 0, 0, 0))
+                      )
+                      isChecked = prefs.getBoolean(KEY_AUTO, true)
+                      setOnCheckedChangeListener { _, on -> onAutoChanged(on) }
+                  }
+                  autoRow.addView(autoTexts, LinearLayout.LayoutParams(0, WRAP, 1f))
+                  autoRow.addView(autoSwitch)
+                  autoCard.addView(autoRow)
+                  mainPage.addView(autoCard)
+
+                  // ---------- карточка серверов ----------
+                  val serversCard = glassCard()
+                  val head = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                  }
+                  head.addView(TextView(this).apply {
+                      text = "Серверы"
+                      textSize = 18f
+                      setTextColor(ink)
+                      setTypeface(null, Typeface.BOLD)
+                  }, LinearLayout.LayoutParams(0, WRAP, 1f))
+                  progress = ProgressBar(this, null, android.R.attr.progressBarStyleSmall).apply {
+                      indeterminateTintList = ColorStateList.valueOf(red)
+                      visibility = View.GONE
+                  }
+                  head.addView(progress, LinearLayout.LayoutParams(dp(22), dp(22)))
+                  serversCard.addView(head)
+
+                  val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                  checkAllBtn = textButton("Проверить все") { if (busy) stopCheck() else startCheck(false) }
+                  actions.addView(checkAllBtn)
+                  actions.addView(textButton("Домен проверки") { toggleEdit() })
+                  serversCard.addView(actions)
+
+                  rowsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                  serversCard.addView(rowsBox)
+
+                  editBox = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      visibility = View.GONE
+                      setPadding(0, dp(8), 0, 0)
+                  }
+                  editBox.addView(smallLabel("Домен для проверки (можно взять заблокированный сайт)"))
+                  domainInput = field(false).apply {
+                      setText(prefs.getString(KEY_DOMAIN, DEFAULT_DOMAIN) ?: DEFAULT_DOMAIN)
+                  }
+                  editBox.addView(domainInput)
+                  editBox.addView(
+                      pill("Сохранить", red, Color.WHITE) { saveList() },
+                      LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(14) }
+                  )
+                  serversCard.addView(editBox)
+                  mainPage.addView(serversCard)
+
+                  buildTg()
+                  buildHelp()
+                  setContentView(frame)
+                  selectTab(0)
+                  updateModeUi()
+                  renderRows()
+                  refreshStatus()
+                  TgSyncJob.schedule(this)
+                  if (TgProxies.ageMs(this) > 30 * 60 * 1000L) syncTg()
               }
 
-              static string TcpTimestamps()
-              {
-                  try
-                  {
-                      var psi = new ProcessStartInfo("netsh", "int tcp show global")
-                      {
-                          RedirectStandardOutput = true,
-                          UseShellExecute = false,
-                          CreateNoWindow = true,
-                      };
-                      using var p = Process.Start(psi);
-                      if (p == null) return "не удалось определить";
-                      string output = p.StandardOutput.ReadToEnd();
-                      if (!p.WaitForExit(4000)) { try { p.Kill(); } catch { } }
-                      foreach (var line in output.Split('\n'))
-                      {
-                          if (!line.Contains("1323") && !line.Contains("imestamps")) continue;
-                          if (Regex.IsMatch(line, "enabled", RegexOptions.IgnoreCase)) return "включены";
-                          if (Regex.IsMatch(line, "disabled", RegexOptions.IgnoreCase)) return "выключены";
+              override fun onResume() {
+                  super.onResume()
+                  DnsVpnService.listener = { runOnUiThread { refreshStatus() } }
+                  WatchService.listener = { runOnUiThread { refreshStatus() } }
+                  refreshStatus()
+              }
+
+              override fun onPause() {
+                  DnsVpnService.listener = null
+                  WatchService.listener = null
+                  super.onPause()
+              }
+
+              override fun onDestroy() {
+                  executor.shutdownNow()
+                  super.onDestroy()
+              }
+
+              // ---------- оформление ----------
+
+              @Suppress("DEPRECATION")
+              private fun setupWindow() {
+                  window.statusBarColor = Color.WHITE
+                  window.navigationBarColor = Color.WHITE
+                  var flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                  if (Build.VERSION.SDK_INT >= 26) {
+                      flags = flags or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+                  }
+                  window.decorView.systemUiVisibility = flags
+              }
+
+              private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+              private fun dpf(v: Int): Float = v * resources.displayMetrics.density
+
+              private fun redGradient(): GradientDrawable = GradientDrawable(
+                  GradientDrawable.Orientation.TL_BR,
+                  intArrayOf(Color.parseColor("#FF4B55"), Color.parseColor("#C80F1C"))
+              ).apply { cornerRadius = dpf(28) }
+
+              private fun glossGradient(): GradientDrawable = GradientDrawable(
+                  GradientDrawable.Orientation.TOP_BOTTOM,
+                  intArrayOf(0x40FFFFFF, 0x00FFFFFF)
+              ).apply {
+                  cornerRadius = dpf(28)
+                  setStroke(dp(1), 0x59FFFFFF)
+              }
+
+              /** «Стеклянная» карточка: полупрозрачный белый фон и тонкая красноватая кромка. */
+              private fun glassCard(): LinearLayout = LinearLayout(this).apply {
+                  orientation = LinearLayout.VERTICAL
+                  background = GradientDrawable().apply {
+                      setColor(Color.argb(176, 255, 255, 255))
+                      cornerRadius = dpf(24)
+                      setStroke(dp(1), Color.argb(60, 228, 38, 47))
+                  }
+                  setPadding(dp(18), dp(16), dp(18), dp(16))
+                  layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(14) }
+              }
+
+              private fun pill(caption: String, fill: Int, textColor: Int, onClick: () -> Unit): TextView =
+                  TextView(this).apply {
+                      text = caption
+                      setTextColor(textColor)
+                      textSize = 16f
+                      setTypeface(null, Typeface.BOLD)
+                      gravity = Gravity.CENTER
+                      minHeight = dp(52)
+                      setPadding(dp(20), 0, dp(20), 0)
+                      val shape = GradientDrawable().apply {
+                          setColor(fill)
+                          cornerRadius = dpf(26)
+                      }
+                      background = RippleDrawable(
+                          ColorStateList.valueOf(Color.argb(60, 228, 38, 47)), shape, null
+                      )
+                      isClickable = true
+                      setOnClickListener { onClick() }
+                  }
+
+              private fun textButton(caption: String, onClick: () -> Unit): TextView = TextView(this).apply {
+                  text = caption
+                  setTextColor(red)
+                  textSize = 14f
+                  setTypeface(null, Typeface.BOLD)
+                  setPadding(dp(2), dp(10), dp(18), dp(10))
+                  isClickable = true
+                  setOnClickListener { onClick() }
+              }
+
+              private fun smallLabel(caption: String): TextView = TextView(this).apply {
+                  text = caption
+                  textSize = 12f
+                  setTextColor(gray)
+                  setPadding(0, dp(12), 0, dp(6))
+              }
+
+              private fun field(multiline: Boolean): EditText = EditText(this).apply {
+                  setTextColor(ink)
+                  textSize = 15f
+                  background = GradientDrawable().apply {
+                      setColor(Color.argb(210, 255, 255, 255))
+                      cornerRadius = dpf(14)
+                      setStroke(dp(1), Color.argb(80, 228, 38, 47))
+                  }
+                  setPadding(dp(14), dp(12), dp(14), dp(12))
+                  if (multiline) {
+                      inputType = InputType.TYPE_CLASS_TEXT or
+                          InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                          InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                      minLines = 5
+                      gravity = Gravity.TOP or Gravity.START
+                  } else {
+                      setSingleLine(true)
+                  }
+              }
+
+              private fun pillLabel(caption: String, fill: Int, textColor: Int): TextView =
+                  TextView(this).apply {
+                      text = caption
+                      textSize = 13f
+                      setTextColor(textColor)
+                      setTypeface(null, Typeface.BOLD)
+                      setPadding(dp(10), dp(4), dp(10), dp(4))
+                      background = GradientDrawable().apply {
+                          setColor(fill)
+                          cornerRadius = dpf(12)
                       }
                   }
-                  catch { }
-                  return "не удалось определить";
-              }
-          }
-          EOF_FILE
-          cat > OpenGate/MainForm.cs <<'EOF_FILE'
-          using System.Text.Json;
-          using Microsoft.Web.WebView2.Core;
-          using Microsoft.Web.WebView2.WinForms;
 
-          namespace OpenGate;
+              // ---------- список серверов ----------
 
-          sealed class MainForm : Form
-          {
-              static readonly Color Bg = Color.FromArgb(0xFC, 0xFA, 0xFA);
-              readonly WebView2 web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Bg };
-
-              public MainForm()
-              {
-                  Text = "OpenGate";
-                  ClientSize = new Size(1180, 760);
-                  MinimumSize = new Size(1000, 680);
-                  StartPosition = FormStartPosition.CenterScreen;
-                  BackColor = Bg;
-                  Controls.Add(web);
-                  Load += async (_, _) => await InitAsync();
+              private fun loadEntries() {
+                  entries = AppConfig.servers(this).map { Entry(it) }
               }
 
-              async Task InitAsync()
-              {
-                  try
-                  {
-                      Paths.EnsureDirs();
-                      if (!Directory.Exists(Paths.Ui))
-                          throw new DirectoryNotFoundException("Не найдена папка ui рядом с программой: " + Paths.Ui);
+              private fun currentDomain(): String =
+                  prefs.getString(KEY_DOMAIN, DEFAULT_DOMAIN) ?: DEFAULT_DOMAIN
 
-                      var env = await CoreWebView2Environment.CreateAsync(null, Paths.WebData);
-                      await web.EnsureCoreWebView2Async(env);
-                      var core = web.CoreWebView2;
-                      core.SetVirtualHostNameToFolderMapping("app.local", Paths.Ui, CoreWebView2HostResourceAccessKind.Allow);
-                      core.Settings.AreBrowserAcceleratorKeysEnabled = true;
-                      core.WebMessageReceived += OnMessage;
-                      core.NewWindowRequested += (_, e) => e.Handled = true;
-                      core.NavigationStarting += (_, e) =>
-                      {
-                          if (!e.Uri.StartsWith("https://app.local/", StringComparison.OrdinalIgnoreCase)) e.Cancel = true;
-                      };
-                      core.Navigate("https://app.local/index.html");
+              private fun kindOf(server: String): String =
+                  if (DnsChecker.isIpLiteral(server)) "обычный DNS" else "DNS-over-TLS"
+
+              private fun renderRows() {
+                  rowsBox.removeAllViews()
+                  if (entries.isEmpty()) {
+                      rowsBox.addView(TextView(this).apply {
+                          text = "Список серверов пуст"
+                          textSize = 14f
+                          setTextColor(gray)
+                          setPadding(0, dp(12), 0, dp(4))
+                      })
+                      return
                   }
-                  catch (Exception ex)
-                  {
-                      MessageBox.Show(
-                          "Не получилось открыть окно программы.\n\n" + ex.Message +
-                          "\n\nЕсли написано про WebView2, поставь «Microsoft Edge WebView2 Runtime» с сайта Microsoft и запусти снова.",
-                          "OpenGate", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                      Close();
-                  }
-              }
-
-              // Окно (HTML) шлёт сюда команды: { id, cmd, data }. Ответ уходит обратно с тем же id.
-              void OnMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
-              {
-                  int id = 0;
-                  try
-                  {
-                      using var doc = JsonDocument.Parse(e.WebMessageAsJson);
-                      var root = doc.RootElement;
-                      id = root.GetProperty("id").GetInt32();
-                      string cmd = root.GetProperty("cmd").GetString() ?? "";
-                      root.TryGetProperty("data", out var data);
-
-                      object? result;
-                      switch (cmd)
-                      {
-                          case "exclusions.save":
-                              string hosts = data.GetProperty("hosts").GetString() ?? "";
-                              string ips = data.GetProperty("ips").GetString() ?? "";
-                              var saved = ExclusionFiles.Save(hosts, ips);
-                              result = new { hosts = saved.Hosts, ips = saved.Ips, dir = Paths.Lists };
-                              break;
-                          case "report.copy":
-                              string text = Report.Build();
-                              Clipboard.SetText(text);
-                              result = new { length = text.Length };
-                              break;
-                          default:
-                              throw new InvalidOperationException("Неизвестная команда: " + cmd);
+                  val fastest = if (busy) null else entries.filter { it.state == State.OK }.minByOrNull { it.ms }
+                  entries.forEachIndexed { index, e ->
+                      if (index > 0) {
+                          val line = View(this)
+                          line.setBackgroundColor(Color.argb(22, 0, 0, 0))
+                          rowsBox.addView(line, LinearLayout.LayoutParams(MATCH, 1))
                       }
-                      Reply(id, true, result, null);
-                  }
-                  catch (Exception ex)
-                  {
-                      Reply(id, false, null, ex.Message);
+                      rowsBox.addView(rowView(e, e === fastest))
                   }
               }
 
-              void Reply(int id, bool ok, object? data, string? error)
-              {
-                  string json = JsonSerializer.Serialize(new { id, ok, data, error });
-                  web.CoreWebView2.PostWebMessageAsJson(json);
+              private fun rowView(e: Entry, fastest: Boolean): View {
+                  val active = activeServer().equals(e.server, ignoreCase = true)
+                  val row = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                      setPadding(dp(2), dp(12), dp(2), dp(12))
+                      background = RippleDrawable(
+                          ColorStateList.valueOf(Color.argb(40, 228, 38, 47)),
+                          null,
+                          ColorDrawable(Color.WHITE)
+                      )
+                      isClickable = true
+                      setOnClickListener { rowTapped(e.server) }
+                  }
+                  val dotColor = when {
+                      active -> red
+                      e.state == State.OK -> green
+                      e.state == State.FAIL -> Color.argb(120, 0, 0, 0)
+                      e.state == State.CHECKING -> red
+                      else -> Color.argb(50, 0, 0, 0)
+                  }
+                  val dot = View(this).apply {
+                      background = GradientDrawable().apply {
+                          shape = GradientDrawable.OVAL
+                          setColor(dotColor)
+                      }
+                  }
+                  row.addView(dot, LinearLayout.LayoutParams(dp(10), dp(10)).apply { rightMargin = dp(12) })
+
+                  val names = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                  names.addView(TextView(this).apply {
+                      text = AppConfig.label(this@MainActivity, e.server)
+                      textSize = 15f
+                      setTextColor(ink)
+                      maxLines = 1
+                      ellipsize = TextUtils.TruncateAt.END
+                  })
+                  names.addView(TextView(this).apply {
+                      text = kindOf(e.server)
+                      textSize = 12f
+                      setTextColor(gray)
+                  })
+                  row.addView(names, LinearLayout.LayoutParams(0, WRAP, 1f))
+
+                  val badge: TextView? = when {
+                      active -> pillLabel("Активен", red, Color.WHITE)
+                      e.state == State.OK -> {
+                          val prefix = if (fastest) "★ " else ""
+                          pillLabel(prefix + e.ms + " мс", Color.argb(30, 228, 38, 47), red)
+                      }
+                      e.state == State.FAIL -> TextView(this).apply {
+                          text = "нет ответа"
+                          textSize = 12f
+                          setTextColor(gray)
+                      }
+                      e.state == State.CHECKING -> TextView(this).apply {
+                          text = "проверка…"
+                          textSize = 12f
+                          setTextColor(gray)
+                      }
+                      else -> null
+                  }
+                  if (badge != null) row.addView(badge)
+                  return row
+              }
+
+              private fun toggleEdit() {
+                  editing = !editing
+                  editBox.visibility = if (editing) View.VISIBLE else View.GONE
+              }
+
+              private fun saveList() {
+                  val domain = domainInput.text.toString().trim().ifEmpty { DEFAULT_DOMAIN }
+                  prefs.edit()
+                      .putString(KEY_DOMAIN, domain)
+                      .apply()
+                  domainInput.setText(domain)
+                  loadEntries()
+                  editing = false
+                  editBox.visibility = View.GONE
+                  renderRows()
+              }
+
+              // ---------- статус ----------
+
+              private fun refreshStatus() {
+                  val pd = mode() == "pdns"
+                  val dns = activeServer()
+                  val err = if (pd) WatchService.lastError else DnsVpnService.lastError
+                  val note = (if (pd) WatchService.note else DnsVpnService.note) ?: localNote
+                  val foundCount = entries.count { it.state == State.OK }
+                  checkAllBtn.text = if (busy) "Остановить" else "Проверить все"
+                  connectFoundBtn.visibility = if (busy && foundCount > 0) View.VISIBLE else View.GONE
+                  if (busy) {
+                      headlineView.text = "Проверяю серверы…"
+                      subView.text = if (foundCount > 0) {
+                          "Найдено рабочих: " + foundCount +
+                              ". Нажми на сервер, чтобы подключиться, или останови проверку"
+                      } else {
+                          "Это займёт несколько секунд"
+                      }
+                      mainButton.text = "Остановить проверку"
+                      mainButton.alpha = 1f
+                  } else {
+                      mainButton.alpha = 1f
+                      if (dns != null) {
+                          headlineView.text = "Подключено"
+                          subView.text = AppConfig.label(this, dns) + "  ·  " + kindOf(dns)
+                          mainButton.text = "Отключить"
+                      } else {
+                          headlineView.text = "Не подключено"
+                          subView.text = if (err != null) {
+                              "Ошибка: " + err
+                          } else {
+                              "Нажмите кнопку: приложение найдёт первый рабочий DNS из списка"
+                          }
+                          mainButton.text = "Найти и подключить"
+                      }
+                  }
+                  if (note.isNullOrEmpty()) {
+                      noteView.visibility = View.GONE
+                  } else {
+                      noteView.text = note
+                      noteView.visibility = View.VISIBLE
+                  }
+                  refreshPerm()
+                  renderRows()
+              }
+
+              // ---------- действия ----------
+
+              private fun onMainButton() {
+                  if (busy) {
+                      stopCheck()
+                      return
+                  }
+                  if (activeServer() != null) disconnect() else startCheck(true)
+              }
+
+              private fun onAutoChanged(on: Boolean) {
+                  prefs.edit().putBoolean(KEY_AUTO, on).apply()
+                  if (mode() == "pdns") {
+                      if (PrivateDns.activeHost(this) != null) {
+                          startWatch(watchIntent().setAction(WatchService.ACTION_SET_AUTO))
+                      }
+                  } else if (DnsVpnService.activeDns != null) {
+                      val i = serviceIntent().setAction(DnsVpnService.ACTION_SET_AUTO)
+                      startService(i)
+                  }
+              }
+
+              private fun serviceIntent(): Intent =
+                  Intent(this, DnsVpnService::class.java)
+                      .putExtra(DnsVpnService.EXTRA_DOMAIN, currentDomain())
+                      .putStringArrayListExtra(DnsVpnService.EXTRA_LIST, ArrayList(entries.map { it.server }))
+                      .putExtra(DnsVpnService.EXTRA_AUTO, autoSwitch.isChecked)
+
+              private fun watchIntent(): Intent =
+                  Intent(this, WatchService::class.java)
+                      .putExtra(DnsVpnService.EXTRA_DOMAIN, currentDomain())
+                      .putStringArrayListExtra(DnsVpnService.EXTRA_LIST, ArrayList(entries.map { it.server }))
+                      .putExtra(DnsVpnService.EXTRA_AUTO, autoSwitch.isChecked)
+
+              private fun startWatch(i: Intent) {
+                  if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
+              }
+
+              private fun startCheck(connectToFirst: Boolean) {
+                  if (busy || entries.isEmpty()) return
+                  val domain = currentDomain()
+                  val snapshot = entries.toList()
+                  for (e in snapshot) {
+                      e.state = State.UNKNOWN
+                  }
+                  val gen = ++checkGen
+                  busy = true
+                  localNote = null
+                  progress.visibility = View.VISIBLE
+                  refreshStatus()
+
+                  val skipIps = connectToFirst && mode() == "pdns"
+                  executor.execute {
+                      var chosen: String? = null
+                      try {
+                          for (e in snapshot) {
+                              if (gen != checkGen) return@execute
+                              if (skipIps && DnsChecker.isIpLiteral(e.server)) continue
+                              runOnUiThread {
+                                  if (gen == checkGen) {
+                                      e.state = State.CHECKING
+                                      renderRows()
+                                  }
+                              }
+                              val ms = if (DnsChecker.isIpLiteral(e.server)) {
+                                  DnsChecker.check(e.server, domain)
+                              } else {
+                                  DnsChecker.checkDot(e.server, domain)
+                              }
+                              if (gen != checkGen) return@execute
+                              runOnUiThread {
+                                  if (gen == checkGen) {
+                                      if (ms != null) {
+                                          e.state = State.OK
+                                          e.ms = ms
+                                      } else {
+                                          e.state = State.FAIL
+                                      }
+                                      refreshStatus()
+                                  }
+                              }
+                              if (ms != null && connectToFirst) {
+                                  chosen = e.server
+                                  break
+                              }
+                          }
+                      } finally {
+                          val target = chosen
+                          runOnUiThread {
+                              // если проверку остановили, gen уже устарел и этот блок ничего не делает
+                              if (gen == checkGen) {
+                                  busy = false
+                                  progress.visibility = View.GONE
+                                  if (connectToFirst && target == null) {
+                                      localNote = "Рабочих серверов не найдено"
+                                  }
+                                  refreshStatus()
+                                  if (target != null) connect(target)
+                              }
+                          }
+                      }
+                  }
+              }
+
+              /** Останавливает проверку сразу: результаты уже найденных серверов остаются в списке. */
+              private fun stopCheck() {
+                  if (!busy) return
+                  checkGen++
+                  busy = false
+                  for (e in entries) {
+                      if (e.state == State.CHECKING) e.state = State.UNKNOWN
+                  }
+                  progress.visibility = View.GONE
+                  localNote = "Проверка остановлена"
+                  refreshStatus()
+              }
+
+              /** Подключает самый быстрый из уже найденных серверов, не дожидаясь конца проверки. */
+              private fun connectFound() {
+                  val best = entries.filter { it.state == State.OK }.minByOrNull { it.ms } ?: return
+                  stopCheck()
+                  localNote = null
+                  connect(best.server)
+              }
+
+              private fun rowTapped(server: String) {
+                  if (busy) {
+                      stopCheck()
+                      localNote = null
+                  }
+                  connect(server)
+              }
+
+              private fun connect(dns: String) {
+                  AppConfig.setLastDns(this, dns)
+                  requestNotifications()
+                  if (mode() == "pdns") {
+                      connectPrivate(dns)
+                      return
+                  }
+                  val permissionIntent = VpnService.prepare(this)
+                  if (permissionIntent != null) {
+                      pendingDns = dns
+                      startActivityForResult(permissionIntent, REQ_VPN)
+                  } else {
+                      startVpn(dns)
+                  }
+              }
+
+              @Suppress("DEPRECATION")
+              override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+                  super.onActivityResult(requestCode, resultCode, data)
+                  if (requestCode == REQ_VPN) {
+                      val dns = pendingDns
+                      pendingDns = null
+                      if (resultCode == RESULT_OK && dns != null) {
+                          startVpn(dns)
+                      } else {
+                          localNote = "Разрешение на VPN не выдано, DNS не изменён"
+                          refreshStatus()
+                      }
+                  }
+              }
+
+              private fun startVpn(dns: String) {
+                  localNote = null
+                  startService(serviceIntent().putExtra(DnsVpnService.EXTRA_DNS, dns))
+              }
+
+              private fun disconnect() {
+                  if (mode() == "pdns") {
+                      if (PrivateDns.activeHost(this) == null) {
+                          refreshStatus()
+                          return
+                      }
+                      startWatch(Intent(this, WatchService::class.java).setAction(WatchService.ACTION_STOP))
+                      return
+                  }
+                  if (DnsVpnService.activeDns == null) {
+                      refreshStatus()
+                      return
+                  }
+                  startService(
+                      Intent(this, DnsVpnService::class.java).setAction(DnsVpnService.ACTION_STOP)
+                  )
+              }
+
+              // ---------- режимы, вкладки, инструкция ----------
+
+              private fun mode(): String = prefs.getString(KEY_MODE, "vpn") ?: "vpn"
+
+              private fun activeServer(): String? =
+                  if (mode() == "pdns") PrivateDns.activeHost(this) else DnsVpnService.activeDns
+
+              private fun chip(caption: String, onClick: () -> Unit): TextView = TextView(this).apply {
+                  text = caption
+                  textSize = 14f
+                  setTypeface(null, Typeface.BOLD)
+                  gravity = Gravity.CENTER
+                  setPadding(dp(12), dp(11), dp(12), dp(11))
+                  isClickable = true
+                  setOnClickListener { onClick() }
+              }
+
+              private fun styleChip(v: TextView, selected: Boolean) {
+                  v.setTextColor(if (selected) Color.WHITE else red)
+                  v.background = GradientDrawable().apply {
+                      cornerRadius = dpf(22)
+                      if (selected) {
+                          setColor(red)
+                      } else {
+                          setColor(Color.argb(176, 255, 255, 255))
+                          setStroke(dp(1), Color.argb(80, 228, 38, 47))
+                      }
+                  }
+              }
+
+              private fun selectTab(i: Int) {
+                  mainPage.visibility = if (i == 0) View.VISIBLE else View.GONE
+                  helpPage.visibility = if (i == 1) View.VISIBLE else View.GONE
+                  tgPage.visibility = if (i == 2) View.VISIBLE else View.GONE
+                  styleChip(tabMain, i == 0)
+                  styleChip(tabHelp, i == 1)
+                  styleChip(tabTg, i == 2)
+                  if (i == 1) refreshPerm()
+                  if (i == 2) {
+                      refreshTg()
+                      if (TgProxies.ageMs(this) > 30 * 60 * 1000L) syncTg()
+                  }
+              }
+
+              // ---------- Telegram ----------
+              private fun buildTg() {
+                  val card = glassCard()
+                  card.addView(TextView(this).apply {
+                      text = "Telegram"
+                      textSize = 18f
+                      setTextColor(ink)
+                      setTypeface(null, Typeface.BOLD)
+                  })
+                  tgStatus = TextView(this).apply {
+                      textSize = 14f
+                      setTextColor(gray)
+                      setPadding(0, dp(6), 0, 0)
+                  }
+                  card.addView(tgStatus)
+                  card.addView(
+                      pill("Подключить Telegram", red, Color.WHITE) { connectTelegram(false) },
+                      LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(16) }
+                  )
+                  card.addView(textButton("Другой сервер") { connectTelegram(true) })
+                  card.addView(TextView(this).apply {
+                      text = "Нажми кнопку: откроется Telegram и предложит включить прокси. Подтверди, и всё заработает. " +
+                          "Если сообщения не загружаются, нажми «Другой сервер». Прокси действует только внутри Telegram, " +
+                          "остальной интернет телефона не затрагивается. Список серверов обновляется сам."
+                      textSize = 13f
+                      setTextColor(gray)
+                      setPadding(0, dp(10), 0, 0)
+                  })
+                  tgPage.addView(card)
+              }
+
+              private fun refreshTg() {
+                  val n = TgProxies.list(this).size
+                  tgStatus.text = if (n == 0) "Список серверов загружается. Подожди несколько секунд и нажми кнопку."
+                  else "Доступно серверов: $n"
+              }
+
+              private fun syncTg() {
+                  executor.execute {
+                      val ok = TgProxies.fetch(this)
+                      runOnUiThread {
+                          refreshTg()
+                          if (!ok && TgProxies.list(this).isEmpty()) {
+                              Toast.makeText(this, "Не удалось загрузить список. Проверь интернет.", Toast.LENGTH_LONG).show()
+                          }
+                      }
+                  }
+              }
+
+              private fun connectTelegram(next: Boolean) {
+                  val items = TgProxies.list(this)
+                  if (items.isEmpty()) {
+                      syncTg()
+                      Toast.makeText(this, "Загружаю список серверов, нажми ещё раз через несколько секунд", Toast.LENGTH_LONG).show()
+                      return
+                  }
+                  var idx = prefs.getInt(KEY_TG_IDX, 0)
+                  if (next) idx++
+                  idx = ((idx % items.size) + items.size) % items.size
+                  prefs.edit().putInt(KEY_TG_IDX, idx).apply()
+                  try {
+                      startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(items[idx].link)))
+                  } catch (e: android.content.ActivityNotFoundException) {
+                      Toast.makeText(this, "Telegram не найден на телефоне", Toast.LENGTH_LONG).show()
+                  }
+              }
+
+              private fun setMode(m: String) {
+                  if (m == mode() || busy) return
+                  disconnect()
+                  prefs.edit().putString(KEY_MODE, m).apply()
+                  localNote = null
+                  updateModeUi()
+                  if (m == "pdns" && !PrivateDns.hasPermission(this)) {
+                      localNote = "Для этого режима нужно разрешение. Откройте вкладку «Инструкция»"
+                  }
+                  refreshStatus()
+              }
+
+              private fun updateModeUi() {
+                  val pd = mode() == "pdns"
+                  styleChip(modeVpn, !pd)
+                  styleChip(modePd, pd)
+                  modeHint.text = if (pd) {
+                      "Без значка VPN: приложение само прописывает сервер в настройку «Частный DNS». " +
+                          "Работает только с именами хостов (DoT). Нужно разрешение, см. вкладку «Инструкция»."
+                  } else {
+                      "Через локальный VPN (значок ключа в строке состояния). " +
+                          "Работает и с IP-адресами, и с именами хостов."
+                  }
+              }
+
+              private fun cardTitle(t: String): TextView = TextView(this).apply {
+                  text = t
+                  textSize = 17f
+                  setTextColor(ink)
+                  setTypeface(null, Typeface.BOLD)
+              }
+
+              private fun paragraph(t: String): TextView = TextView(this).apply {
+                  text = t
+                  textSize = 14f
+                  setTextColor(ink)
+                  setLineSpacing(0f, 1.1f)
+                  setPadding(0, dp(10), 0, 0)
+              }
+
+              private fun code(t: String): TextView = TextView(this).apply {
+                  text = t
+                  textSize = 12f
+                  typeface = Typeface.MONOSPACE
+                  setTextColor(ink)
+                  setTextIsSelectable(true)
+                  setPadding(dp(12), dp(10), dp(12), dp(10))
+                  background = GradientDrawable().apply {
+                      setColor(Color.argb(18, 228, 38, 47))
+                      cornerRadius = dpf(12)
+                  }
+                  layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) }
+              }
+
+              private fun buildHelp() {
+                  helpPage.removeAllViews()
+
+                  val permCard = glassCard()
+                  permCard.addView(cardTitle("Разрешение для режима «Частный DNS»"))
+                  permStatus = TextView(this).apply {
+                      textSize = 15f
+                      setTypeface(null, Typeface.BOLD)
+                      setPadding(0, dp(8), 0, 0)
+                  }
+                  permCard.addView(permStatus)
+                  permCard.addView(
+                      paragraph(
+                          "Android не показывает окно с запросом этого разрешения, его можно выдать " +
+                              "только один раз через ADB. После этого оно сохраняется, в том числе " +
+                              "после перезагрузки."
+                      )
+                  )
+                  permCard.addView(textButton("Проверить снова") {
+                      refreshPerm()
+                      refreshStatus()
+                  })
+                  helpPage.addView(permCard)
+
+                  val stepsCard = glassCard()
+                  stepsCard.addView(cardTitle("Как выдать разрешение"))
+                  stepsCard.addView(
+                      paragraph(
+                          "1. Настройки → О телефоне → семь раз нажмите на «Номер сборки» " +
+                              "(на Xiaomi это «Версия MIUI» или «Версия OS»). Включится режим разработчика."
+                      )
+                  )
+                  stepsCard.addView(
+                      paragraph(
+                          "2. Настройки → Для разработчиков: включите «Отладку по USB». " +
+                              "На Xiaomi, Redmi и POCO включите ещё «Отладку по USB (настройки безопасности)», " +
+                              "без неё выдача разрешения не сработает."
+                      )
+                  )
+                  stepsCard.addView(textButton("Открыть настройки разработчика") { openDevSettings() })
+                  stepsCard.addView(
+                      paragraph(
+                          "3. Способ А, с компьютера: подключите телефон кабелем, подтвердите отладку " +
+                              "на экране и выполните команду:"
+                      )
+                  )
+                  stepsCard.addView(code(CMD_ADB))
+                  stepsCard.addView(textButton("Скопировать команду") { copyCommand(CMD_ADB) })
+                  stepsCard.addView(
+                      paragraph(
+                          "3. Способ Б, без компьютера: включите «Беспроводную отладку», установите " +
+                              "приложение LADB, свяжите его с телефоном по коду из «Беспроводной отладки» " +
+                              "и выполните в нём команду без слов adb shell:"
+                      )
+                  )
+                  stepsCard.addView(code(CMD_SHELL))
+                  stepsCard.addView(textButton("Скопировать команду без adb shell") { copyCommand(CMD_SHELL) })
+                  stepsCard.addView(
+                      paragraph("4. Вернитесь сюда и нажмите «Проверить снова». Статус станет зелёным.")
+                  )
+                  helpPage.addView(stepsCard)
+
+                  val infoCard = glassCard()
+                  infoCard.addView(cardTitle("Что делает приложение"))
+                  infoCard.addView(
+                      paragraph(
+                          "• Меняет только настройку «Частный DNS» (режим и имя хоста).\n" +
+                              "• Кнопка «Отключить» возвращает прежнее значение.\n" +
+                              "• При включённом автопереключении проверяет сервер каждые 15 секунд и при " +
+                              "сбое ставит следующий рабочий из списка. Для этого в шторке висит уведомление.\n" +
+                              "• Если вы сами измените «Частный DNS» в настройках, слежение остановится, " +
+                              "чтобы не спорить с вами.\n" +
+                              "• В этом режиме работают только имена хостов. Для IP-адресов выберите VPN."
+                      )
+                  )
+                  helpPage.addView(infoCard)
+              }
+
+              private fun refreshPerm() {
+                  val ok = PrivateDns.hasPermission(this)
+                  permStatus.text = if (ok) "✅ Разрешение выдано" else "❌ Разрешение не выдано"
+                  permStatus.setTextColor(if (ok) green else red)
+              }
+
+              private fun copyCommand(cmd: String) {
+                  val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                  cm.setPrimaryClip(ClipData.newPlainText("command", cmd))
+                  Toast.makeText(this, "Команда скопирована", Toast.LENGTH_SHORT).show()
+              }
+
+              private fun openDevSettings() {
+                  try {
+                      startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+                  } catch (e: Exception) {
+                      Toast.makeText(
+                          this, "Откройте Настройки → Для разработчиков вручную", Toast.LENGTH_LONG
+                      ).show()
+                  }
+              }
+
+              private fun connectPrivate(dns: String) {
+                  if (DnsChecker.isIpLiteral(dns)) {
+                      localNote = "Режим «Частный DNS» работает только с именами хостов. Для IP выберите VPN"
+                      refreshStatus()
+                      return
+                  }
+                  if (!PrivateDns.hasPermission(this)) {
+                      localNote = "Нужно разрешение. Откройте вкладку «Инструкция»"
+                      selectTab(1)
+                      refreshStatus()
+                      return
+                  }
+                  localNote = null
+                  startWatch(watchIntent().putExtra(WatchService.EXTRA_HOST, dns))
+              }
+
+              private fun requestNotifications() {
+                  if (Build.VERSION.SDK_INT >= 33 &&
+                      checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+                      PackageManager.PERMISSION_GRANTED
+                  ) {
+                      requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIF)
+                  }
+              }
+
+              companion object {
+                  private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
+                  private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
+                  private const val REQ_VPN = 1
+                  private const val PREFS = "dnspicker"
+                  private const val KEY_TG_IDX = "tg_idx"
+                  private const val KEY_DOMAIN = "domain"
+                  private const val KEY_AUTO = "auto"
+                  private const val KEY_MODE = "mode"
+                  private const val REQ_NOTIF = 2
+                  private const val CMD_ADB =
+                      "adb shell pm grant com.example.dnspicker android.permission.WRITE_SECURE_SETTINGS"
+                  private const val CMD_SHELL =
+                      "pm grant com.example.dnspicker android.permission.WRITE_SECURE_SETTINGS"
+                  private const val DEFAULT_DOMAIN = "google.com"
+              }
+          }
+
+          /** Фон из мягких красных пятен: через полупрозрачные карточки они дают эффект матового стекла. */
+          private class BlobView(context: Context) : View(context) {
+              private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+              override fun onDraw(canvas: Canvas) {
+                  val w = width.toFloat()
+                  val h = height.toFloat()
+                  blob(canvas, w * 0.12f, h * 0.10f, w * 0.80f, 0x66E4262F)
+                  blob(canvas, w * 0.98f, h * 0.42f, w * 0.70f, 0x4DFF6A4D)
+                  blob(canvas, w * 0.05f, h * 0.80f, w * 0.75f, 0x55E4262F)
+                  blob(canvas, w * 0.90f, h * 0.98f, w * 0.60f, 0x40FF4D5A)
+              }
+
+              private fun blob(canvas: Canvas, cx: Float, cy: Float, r: Float, color: Int) {
+                  paint.shader = RadialGradient(
+                      cx, cy, r, color, color and 0x00FFFFFF, Shader.TileMode.CLAMP
+                  )
+                  canvas.drawCircle(cx, cy, r, paint)
               }
           }
           EOF_FILE
-          cat > OpenGate/ui/index.html <<'EOF_FILE'
-          <!doctype html>
-          <html lang="ru">
-          <head>
-          <meta charset="utf-8">
-          <meta name="viewport" content="width=device-width, initial-scale=1">
-          <title>OpenGate</title>
-          <style>
-          :root {
-            --red: #E4262F;
-            --red-deep: #A80F1A;
-            --red-hot: #FF4B55;
-            --ink: #1B1B1F;
-            --muted: #76767F;
-            --ok: #1FA971;
-            --bg: #FCFAFA;
-            --hair: rgba(27, 27, 31, .08);
-            font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, "Noto Sans", "DejaVu Sans", sans-serif;
+          cat > dnspicker/app/src/main/java/com/example/dnspicker/DnsVpnService.kt <<'EOF_FILE'
+          package com.example.dnspicker
+
+          import android.content.Intent
+          import android.net.VpnService
+          import android.os.ParcelFileDescriptor
+          import java.io.FileInputStream
+          import java.io.FileOutputStream
+          import java.util.concurrent.ExecutorService
+          import java.util.concurrent.Executors
+          import java.util.concurrent.RejectedExecutionException
+          import java.util.concurrent.atomic.AtomicBoolean
+          import java.util.concurrent.atomic.AtomicInteger
+
+          /**
+           * Локальный VPN без туннелирования обычного трафика, нужен только для DNS.
+           *
+           * Обычный IP-адрес: Android просто получает его как DNS-сервер VPN.
+           * Имя хоста (DoT): в туннель направлен только фиктивный адрес DNS, запросы к нему
+           * читаются здесь и пересылаются на выбранный сервер по DNS-over-TLS.
+           * Остальной трафик идёт напрямую, мимо VPN.
+           *
+           * Автопереключение: пока VPN активен, раз в 15 секунд проверяется текущий сервер.
+           * Если он два раза подряд не ответил, перебирается список и включается первый рабочий.
+           */
+          class DnsVpnService : VpnService() {
+
+              private val control: ExecutorService = Executors.newSingleThreadExecutor()
+              private var tun: ParcelFileDescriptor? = null
+              private var reader: Thread? = null
+              private var queryPool: ExecutorService? = null
+              private var watchdog: Thread? = null
+              private val scanning = AtomicBoolean(false)
+              private val pacer by lazy { Pacer(this) }
+
+              @Volatile
+              private var clients: List<DotClient> = emptyList()
+
+              @Volatile
+              private var running = false
+
+              @Volatile
+              private var autoMode = false
+
+              @Volatile
+              private var domain = "google.com"
+
+              @Volatile
+              private var servers: List<String> = emptyList()
+              private val counter = AtomicInteger()
+
+              override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+                  if (intent == null) {
+                      stopSelf()
+                      return START_NOT_STICKY
+                  }
+                  when (intent.action) {
+                      ACTION_STOP -> {
+                          control.execute { stopVpn() }
+                          return START_NOT_STICKY
+                      }
+                      ACTION_NEXT -> {
+                          control.execute { switchServer(activeDns, true, false) }
+                          return START_NOT_STICKY
+                      }
+                      ACTION_SET_AUTO -> {
+                          readConfig(intent)
+                          control.execute { applyAuto() }
+                          return START_NOT_STICKY
+                      }
+                  }
+                  val dns = intent.getStringExtra(EXTRA_DNS)
+                  if (dns.isNullOrEmpty()) {
+                      stopSelf()
+                      return START_NOT_STICKY
+                  }
+                  readConfig(intent)
+                  note = null
+                  control.execute { startVpn(dns) }
+                  return START_NOT_STICKY
+              }
+
+              private fun readConfig(i: Intent) {
+                  i.getStringExtra(EXTRA_DOMAIN)?.let { domain = it }
+                  i.getStringArrayListExtra(EXTRA_LIST)?.let { servers = it.toList() }
+                  autoMode = i.getBooleanExtra(EXTRA_AUTO, autoMode)
+              }
+
+              private fun applyAuto() {
+                  if (autoMode && activeDns != null) {
+                      startWatchdog()
+                  } else if (!autoMode) {
+                      stopWatchdog()
+                  }
+              }
+
+              private fun startVpn(dns: String) {
+                  teardown()
+                  try {
+                      val builder = Builder()
+                          .setSession("E.X.P.O Mobile")
+                          .addAddress("10.111.222.1", 32)
+                          .addRoute(FAKE_DNS, 32)
+                      val isPlain = DnsChecker.isIpLiteral(dns)
+                      val list: List<DotClient>
+                      if (isPlain) {
+                          builder.addDnsServer(dns)
+                          list = emptyList()
+                      } else {
+                          // имя хоста нужно разрешить до создания VPN, пока работает обычный DNS
+                          val ip = DnsChecker.resolve(dns)
+                          list = List(3) { DotClient(dns, ip, 5000) { s -> protect(s) } }
+                          builder.addDnsServer(FAKE_DNS)
+                      }
+                      val t = builder.establish()
+                      if (t == null) {
+                          fail("система не создала VPN")
+                          return
+                      }
+                      tun = t
+                      clients = list
+                      if (!isPlain) startForwarder(t)
+                      activeDns = dns
+                      lastError = null
+                  } catch (e: Exception) {
+                      fail(e.message ?: e.javaClass.simpleName)
+                      return
+                  }
+                  notifyChanged()
+                  updateStatusNotification()
+                  if (autoMode) startWatchdog()
+              }
+
+              private fun fail(message: String) {
+                  activeDns = null
+                  lastError = message
+                  notifyChanged()
+                  updateStatusNotification()
+              }
+
+              // ---------- автопереключение ----------
+
+              private fun startWatchdog() {
+                  if (watchdog?.isAlive == true) return
+                  pacer.start()
+                  val t = Thread {
+                      var fails = 0
+                      var okStreak = 0
+                      try {
+                          while (autoMode) {
+                              pacer.pause(okStreak, fails > 0)
+                              if (!autoMode) break
+                              val cur = activeDns
+                              if (cur != null) {
+                                  if (probeCurrent(cur)) {
+                                      fails = 0
+                                      okStreak++
+                                  } else {
+                                      okStreak = 0
+                                      fails++
+                                      if (fails >= 2) {
+                                          fails = 0
+                                          control.execute { failover(cur) }
+                                      }
+                                  }
+                              } else {
+                                  control.execute { failover(null) }
+                              }
+                          }
+                      } catch (e: Exception) {
+                          // поток остановлен
+                      }
+                  }
+                  t.isDaemon = true
+                  t.start()
+                  watchdog = t
+              }
+
+              private fun stopWatchdog() {
+                  pacer.stop()
+                  watchdog?.interrupt()
+                  watchdog = null
+              }
+
+              private fun probeCurrent(cur: String): Boolean {
+                  if (DnsChecker.isIpLiteral(cur)) {
+                      return DnsChecker.check(cur, domain) != null
+                  }
+                  val c = clients.firstOrNull() ?: return false
+                  return DnsChecker.checkVia(c, domain)
+              }
+
+              private fun failover(failed: String?) = switchServer(failed, false, true)
+
+              /**
+               * Ищет рабочий сервер и подключается к нему.
+               * rotate = true: кнопка «Следующий DNS», поиск идёт по кругу после текущего сервера.
+               * rotate = false: автопереключение, поиск с начала списка, упавший сервер проверяется последним.
+               * requireAuto = true: работает только пока включено автопереключение.
+               */
+              private fun switchServer(current: String?, rotate: Boolean, requireAuto: Boolean) {
+                  if (requireAuto && !autoMode) return
+                  if (!scanning.compareAndSet(false, true)) return
+                  try {
+                      val list: List<String> = if (servers.isEmpty()) AppConfig.servers(this) else servers
+                      if (list.isEmpty()) {
+                          note = "Список серверов пуст"
+                          notifyChanged()
+                          return
+                      }
+                      note = if (rotate) {
+                          "Ищу следующий рабочий DNS…"
+                      } else if (current != null) {
+                          AppConfig.label(this, current) + " не отвечает, ищу другой…"
+                      } else {
+                          "Ищу рабочий DNS…"
+                      }
+                      // освобождаем системный DNS, чтобы можно было разрешать имена и проверять серверы
+                      teardown()
+                      activeDns = null
+                      notifyChanged()
+                      updateStatusNotification()
+                      val order = if (rotate && current != null && list.contains(current)) {
+                          val i = list.indexOf(current)
+                          list.subList(i + 1, list.size) + list.subList(0, i + 1)
+                      } else {
+                          list.filter { it != current } + listOfNotNull(current)
+                      }
+                      for (s in order) {
+                          if (requireAuto && !autoMode) return
+                          val ok = if (DnsChecker.isIpLiteral(s)) {
+                              DnsChecker.check(s, domain) != null
+                          } else {
+                              DnsChecker.checkDot(s, domain) != null
+                          }
+                          if (ok) {
+                              startVpn(s)
+                              if (activeDns == s) {
+                                  note = if (rotate) "Переключено на " + AppConfig.label(this, s) else "Автопереключение: теперь " + AppConfig.label(this, s)
+                                  notifyChanged()
+                                  if (s != current) Notifs.event(this, note ?: "")
+                              }
+                              return
+                          }
+                      }
+                      note = "Рабочих серверов не найдено" +
+                          (if (requireAuto) ", повторю позже" else "")
+                      notifyChanged()
+                      Notifs.event(this, note ?: "")
+                  } finally {
+                      scanning.set(false)
+                      updateStatusNotification()
+                  }
+              }
+
+              private fun updateStatusNotification() {
+                  val dns = activeDns
+                  if (dns != null) {
+                      val all: List<String> = if (servers.isEmpty()) AppConfig.servers(this) else servers
+                      Notifs.showStatus(
+                          this, "Подключено: " + AppConfig.label(this, dns), DnsVpnService::class.java,
+                          ACTION_STOP, if (all.size > 1) ACTION_NEXT else null, false
+                      )
+                  } else if (scanning.get()) {
+                      Notifs.showStatus(
+                          this, note ?: "Ищу рабочий DNS…", DnsVpnService::class.java,
+                          ACTION_STOP, null, false
+                      )
+                  } else {
+                      Notifs.cancelStatus(this)
+                  }
+                  Notifs.refreshTile(this)
+              }
+
+              // ---------- пересылка DNS через DoT ----------
+
+              private fun startForwarder(t: ParcelFileDescriptor) {
+                  running = true
+                  val pool = Executors.newFixedThreadPool(6)
+                  queryPool = pool
+                  val input = FileInputStream(t.fileDescriptor)
+                  val output = FileOutputStream(t.fileDescriptor)
+                  val thread = Thread {
+                      val buf = ByteArray(32767)
+                      while (running) {
+                          val n = try {
+                              input.read(buf)
+                          } catch (e: Exception) {
+                              break
+                          }
+                          if (n < 0) break
+                          if (n == 0) continue
+                          val packet = buf.copyOf(n)
+                          try {
+                              pool.execute { handlePacket(packet, output) }
+                          } catch (e: RejectedExecutionException) {
+                              break
+                          }
+                      }
+                  }
+                  thread.start()
+                  reader = thread
+              }
+
+              private fun handlePacket(p: ByteArray, output: FileOutputStream) {
+                  try {
+                      if (p.size < 28) return
+                      if (((p[0].toInt() shr 4) and 0xF) != 4) return
+                      val ihl = (p[0].toInt() and 0xF) * 4
+                      if ((p[9].toInt() and 0xFF) != 17 || p.size < ihl + 8) return
+                      val srcPort = u16(p, ihl)
+                      val dstPort = u16(p, ihl + 2)
+                      if (dstPort != 53) return
+                      val query = p.copyOfRange(ihl + 8, p.size)
+                      val list = clients
+                      if (list.isEmpty()) return
+                      val client = list[(counter.getAndIncrement() and 0x7FFFFFFF) % list.size]
+                      val answer = client.query(query, 2) ?: return
+                      val src = p.copyOfRange(12, 16)
+                      val dst = p.copyOfRange(16, 20)
+                      val reply = buildUdpPacket(dst, src, 53, srcPort, answer)
+                      synchronized(output) {
+                          output.write(reply)
+                      }
+                  } catch (e: Exception) {
+                      // один неудачный запрос не должен останавливать остальные
+                  }
+              }
+
+              private fun u16(b: ByteArray, i: Int): Int =
+                  ((b[i].toInt() and 0xFF) shl 8) or (b[i + 1].toInt() and 0xFF)
+
+              private fun buildUdpPacket(
+                  src: ByteArray,
+                  dst: ByteArray,
+                  srcPort: Int,
+                  dstPort: Int,
+                  payload: ByteArray
+              ): ByteArray {
+                  val total = 20 + 8 + payload.size
+                  val p = ByteArray(total)
+                  p[0] = 0x45
+                  p[2] = (total shr 8).toByte()
+                  p[3] = total.toByte()
+                  p[6] = 0x40 // флаг DF
+                  p[8] = 64 // TTL
+                  p[9] = 17 // UDP
+                  System.arraycopy(src, 0, p, 12, 4)
+                  System.arraycopy(dst, 0, p, 16, 4)
+                  val csum = ipChecksum(p, 20)
+                  p[10] = (csum shr 8).toByte()
+                  p[11] = csum.toByte()
+                  val udpLen = 8 + payload.size
+                  p[20] = (srcPort shr 8).toByte()
+                  p[21] = srcPort.toByte()
+                  p[22] = (dstPort shr 8).toByte()
+                  p[23] = dstPort.toByte()
+                  p[24] = (udpLen shr 8).toByte()
+                  p[25] = udpLen.toByte()
+                  // контрольная сумма UDP для IPv4 может быть нулевой
+                  System.arraycopy(payload, 0, p, 28, payload.size)
+                  return p
+              }
+
+              private fun ipChecksum(b: ByteArray, len: Int): Int {
+                  var sum = 0
+                  var i = 0
+                  while (i < len) {
+                      sum += ((b[i].toInt() and 0xFF) shl 8) or (b[i + 1].toInt() and 0xFF)
+                      i += 2
+                  }
+                  while ((sum shr 16) != 0) {
+                      sum = (sum and 0xFFFF) + (sum shr 16)
+                  }
+                  return sum.inv() and 0xFFFF
+              }
+
+              // ---------- остановка ----------
+
+              private fun teardown() {
+                  running = false
+                  reader?.interrupt()
+                  reader = null
+                  queryPool?.shutdownNow()
+                  queryPool = null
+                  for (c in clients) c.close()
+                  clients = emptyList()
+                  try {
+                      tun?.close()
+                  } catch (e: Exception) {
+                  }
+                  tun = null
+              }
+
+              private fun stopVpn() {
+                  autoMode = false
+                  stopWatchdog()
+                  teardown()
+                  activeDns = null
+                  lastError = null
+                  note = null
+                  notifyChanged()
+                  Notifs.cancelStatus(this)
+                  Notifs.refreshTile(this)
+                  stopSelf()
+              }
+
+              override fun onRevoke() {
+                  control.execute { stopVpn() }
+              }
+
+              override fun onDestroy() {
+                  autoMode = false
+                  stopWatchdog()
+                  teardown()
+                  control.shutdownNow()
+                  activeDns = null
+                  notifyChanged()
+                  Notifs.cancelStatus(this)
+                  super.onDestroy()
+              }
+
+              companion object {
+                  const val EXTRA_DNS = "dns"
+                  const val EXTRA_DOMAIN = "domain"
+                  const val EXTRA_LIST = "list"
+                  const val EXTRA_AUTO = "auto"
+                  const val ACTION_STOP = "com.example.dnspicker.STOP"
+                  const val ACTION_SET_AUTO = "com.example.dnspicker.SET_AUTO"
+                  const val ACTION_NEXT = "com.example.dnspicker.NEXT"
+                  private const val FAKE_DNS = "10.111.222.2"
+
+                  @Volatile
+                  var activeDns: String? = null
+
+                  @Volatile
+                  var lastError: String? = null
+
+                  @Volatile
+                  var note: String? = null
+
+                  @Volatile
+                  var listener: (() -> Unit)? = null
+
+                  private fun notifyChanged() {
+                      listener?.invoke()
+                  }
+              }
           }
-          * { box-sizing: border-box; margin: 0; }
-          html, body { height: 100%; }
-          body { background: var(--bg); color: var(--ink); overflow: hidden; font-size: 14px; }
-          button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
-          :focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+          EOF_FILE
+          cat > dnspicker/app/src/main/java/com/example/dnspicker/DnsChecker.kt <<'EOF_FILE'
+          package com.example.dnspicker
 
-          /* ---------- окно ---------- */
-          .win {
-            position: relative; width: 100vw; height: 100vh;
-            display: grid; grid-template-columns: 92px 1fr; grid-template-rows: 44px 1fr;
-            background: var(--bg); overflow: hidden;
+          import java.io.ByteArrayOutputStream
+          import java.net.DatagramPacket
+          import java.net.DatagramSocket
+          import java.net.Inet4Address
+          import java.net.InetAddress
+          import kotlin.random.Random
+
+          /** Проверка DNS-сервера: отправляем настоящий UDP-запрос на порт 53 и ждём корректный ответ. */
+          object DnsChecker {
+
+              private const val TIMEOUT_MS = 1500
+              private const val ATTEMPTS = 2
+
+              /** Возвращает задержку в мс, если сервер ответил, иначе null. */
+              fun check(server: String, domain: String): Long? {
+                  repeat(ATTEMPTS) {
+                      val ms = tryOnce(server, domain)
+                      if (ms != null) return ms
+                  }
+                  return null
+              }
+
+              fun isIpLiteral(s: String): Boolean {
+                  val v4 = Regex("(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})").matchEntire(s)
+                  if (v4 != null) {
+                      return v4.groupValues.drop(1).all { it.toInt() in 0..255 }
+                  }
+                  return s.contains(':') &&
+                      s.all { it.isDigit() || it in 'a'..'f' || it in 'A'..'F' || it == ':' || it == '.' }
+              }
+
+              /** Проверка DNS-over-TLS (порт 853) по имени хоста, как в «Частном DNS». */
+              fun checkDot(host: String, domain: String): Long? {
+                  repeat(ATTEMPTS) {
+                      val ms = tryDot(host, domain)
+                      if (ms != null) return ms
+                  }
+                  return null
+              }
+
+              fun isHostname(s: String): Boolean =
+                  Regex("[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+")
+                      .matches(s)
+
+              /** Предпочитаем IPv4-адрес, чтобы не зависеть от IPv6 в сети. */
+              fun resolve(host: String): InetAddress {
+                  return try {
+                      val all = InetAddress.getAllByName(host)
+                      val ip = all.firstOrNull { it is Inet4Address } ?: all[0]
+                      ipCache[host] = ip
+                      ip
+                  } catch (e: Exception) {
+                      // если системный DNS сейчас не работает, берём адрес, найденный раньше
+                      ipCache[host] ?: throw e
+                  }
+              }
+
+              private val ipCache = java.util.concurrent.ConcurrentHashMap<String, InetAddress>()
+
+              /** Проверка уже открытого DoT-клиента (для слежения за текущим сервером). */
+              fun checkVia(client: DotClient, domain: String): Boolean {
+                  val id = Random.nextInt(0, 65536)
+                  val answer = client.query(buildQuery(domain, id), 2) ?: return false
+                  return isValidAnswer(answer, answer.size, id)
+              }
+
+              private fun tryDot(host: String, domain: String): Long? {
+                  var client: DotClient? = null
+                  return try {
+                      val c = DotClient(host, resolve(host), 3000) { true }
+                      client = c
+                      val id = Random.nextInt(0, 65536)
+                      val query = buildQuery(domain, id)
+                      val start = System.nanoTime()
+                      val answer = c.query(query, 1)
+                      val elapsedMs = (System.nanoTime() - start) / 1_000_000
+                      if (answer != null && isValidAnswer(answer, answer.size, id)) elapsedMs else null
+                  } catch (e: Exception) {
+                      null
+                  } finally {
+                      client?.close()
+                  }
+              }
+
+              private fun tryOnce(server: String, domain: String): Long? {
+                  return try {
+                      val address = InetAddress.getByName(server)
+                      val id = Random.nextInt(0, 65536)
+                      val query = buildQuery(domain, id)
+                      DatagramSocket().use { socket ->
+                          socket.soTimeout = TIMEOUT_MS
+                          val start = System.nanoTime()
+                          socket.send(DatagramPacket(query, query.size, address, 53))
+                          val buffer = ByteArray(1500)
+                          val response = DatagramPacket(buffer, buffer.size)
+                          socket.receive(response)
+                          val elapsedMs = (System.nanoTime() - start) / 1_000_000
+                          if (isValidAnswer(buffer, response.length, id)) elapsedMs else null
+                      }
+                  } catch (e: Exception) {
+                      null
+                  }
+              }
+
+              private fun buildQuery(domain: String, id: Int): ByteArray {
+                  val out = ByteArrayOutputStream()
+                  out.write(id shr 8)
+                  out.write(id and 0xFF)
+                  out.write(0x01) // флаги: стандартный запрос, нужна рекурсия
+                  out.write(0x00)
+                  out.write(0); out.write(1) // QDCOUNT = 1
+                  out.write(0); out.write(0) // ANCOUNT
+                  out.write(0); out.write(0) // NSCOUNT
+                  out.write(0); out.write(0) // ARCOUNT
+                  for (label in domain.split(".").filter { it.isNotEmpty() }) {
+                      val bytes = label.toByteArray(Charsets.UTF_8)
+                      out.write(bytes.size)
+                      out.write(bytes)
+                  }
+                  out.write(0)
+                  out.write(0); out.write(1) // QTYPE = A
+                  out.write(0); out.write(1) // QCLASS = IN
+                  return out.toByteArray()
+              }
+
+              private fun isValidAnswer(b: ByteArray, len: Int, id: Int): Boolean {
+                  if (len < 12) return false
+                  val responseId = ((b[0].toInt() and 0xFF) shl 8) or (b[1].toInt() and 0xFF)
+                  if (responseId != id) return false
+                  val isResponse = (b[2].toInt() and 0x80) != 0
+                  val rcode = b[3].toInt() and 0x0F
+                  val answers = ((b[6].toInt() and 0xFF) shl 8) or (b[7].toInt() and 0xFF)
+                  return isResponse && rcode == 0 && answers > 0
+              }
           }
-          .blob { position: absolute; border-radius: 50%; filter: blur(46px); pointer-events: none; z-index: 0; }
-          .blob.a { width: 520px; height: 520px; left: 140px; top: -200px; background: #FF3B47; opacity: .50; }
-          .blob.b { width: 460px; height: 460px; right: -140px; top: 250px; background: #FF7A5C; opacity: .42; }
-          .blob.c { width: 560px; height: 560px; left: 8%; bottom: -300px; background: #E4262F; opacity: .40; }
+          EOF_FILE
+          cat > dnspicker/app/src/main/java/com/example/dnspicker/DotClient.kt <<'EOF_FILE'
+          package com.example.dnspicker
 
-          .glass {
-            background: linear-gradient(180deg, rgba(255,255,255,.74), rgba(255,255,255,.46));
-            -webkit-backdrop-filter: blur(26px) saturate(1.5); backdrop-filter: blur(26px) saturate(1.5);
-            border: 1px solid rgba(255,255,255,.85);
-            box-shadow: 0 1px 0 rgba(255,255,255,.95) inset, 0 20px 44px -20px rgba(168,15,26,.30), 0 2px 6px rgba(27,27,31,.04);
+          import java.io.BufferedInputStream
+          import java.io.BufferedOutputStream
+          import java.io.DataInputStream
+          import java.io.DataOutputStream
+          import java.net.InetAddress
+          import java.net.InetSocketAddress
+          import java.net.Socket
+          import javax.net.ssl.HttpsURLConnection
+          import javax.net.ssl.SSLPeerUnverifiedException
+          import javax.net.ssl.SSLSocket
+          import javax.net.ssl.SSLSocketFactory
+
+          /** Клиент DNS-over-TLS (порт 853). Держит одно TLS-соединение и переподключается при обрыве. */
+          class DotClient(
+              private val host: String,
+              private val ip: InetAddress,
+              private val timeoutMs: Int,
+              private val protectSocket: (Socket) -> Boolean
+          ) {
+              private var socket: SSLSocket? = null
+              private var input: DataInputStream? = null
+              private var output: DataOutputStream? = null
+
+              /** Отправляет DNS-запрос, возвращает DNS-ответ или null. */
+              @Synchronized
+              fun query(q: ByteArray, attempts: Int): ByteArray? {
+                  repeat(attempts) {
+                      try {
+                          connectIfNeeded()
+                          val out = output ?: return null
+                          val inp = input ?: return null
+                          out.writeShort(q.size)
+                          out.write(q)
+                          out.flush()
+                          val len = inp.readUnsignedShort()
+                          if (len > 0) {
+                              val resp = ByteArray(len)
+                              inp.readFully(resp)
+                              return resp
+                          }
+                      } catch (e: Exception) {
+                          // обрыв или таймаут: закрываем соединение и пробуем снова
+                      }
+                      closeQuietly()
+                  }
+                  return null
+              }
+
+              @Synchronized
+              fun close() {
+                  closeQuietly()
+              }
+
+              private fun connectIfNeeded() {
+                  if (socket != null) return
+                  val raw = Socket()
+                  try {
+                      protectSocket(raw)
+                      raw.connect(InetSocketAddress(ip, 853), timeoutMs)
+                      raw.soTimeout = timeoutMs
+                      val ssl = (SSLSocketFactory.getDefault() as SSLSocketFactory)
+                          .createSocket(raw, host, 853, true) as SSLSocket
+                      ssl.soTimeout = timeoutMs
+                      ssl.startHandshake()
+                      if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(host, ssl.session)) {
+                          ssl.close()
+                          throw SSLPeerUnverifiedException("hostname mismatch: " + host)
+                      }
+                      socket = ssl
+                      input = DataInputStream(BufferedInputStream(ssl.inputStream))
+                      output = DataOutputStream(BufferedOutputStream(ssl.outputStream))
+                  } catch (e: Exception) {
+                      try {
+                          raw.close()
+                      } catch (x: Exception) {
+                      }
+                      throw e
+                  }
+              }
+
+              private fun closeQuietly() {
+                  try {
+                      socket?.close()
+                  } catch (e: Exception) {
+                  }
+                  socket = null
+                  input = null
+                  output = null
+              }
           }
+          EOF_FILE
+          cat > dnspicker/app/src/main/java/com/example/dnspicker/PrivateDns.kt <<'EOF_FILE'
+          package com.example.dnspicker
 
-          /* ---------- заголовок окна ---------- */
-          .titlebar { grid-column: 1 / 3; display: flex; align-items: center; justify-content: space-between; padding-left: 16px; position: relative; z-index: 2; }
-          .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: .01em; }
-          .brand i { width: 18px; height: 18px; border-radius: 6px; background: linear-gradient(135deg, var(--red-hot), var(--red-deep)); position: relative; }
-          .brand i::after { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: #fff; opacity: .92; }
-          .wc { display: flex; height: 100%; }
-          .wc span { width: 46px; display: grid; place-items: center; color: #55555d; }
-          .wc svg { width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 1.3; }
+          import android.Manifest
+          import android.content.Context
+          import android.content.pm.PackageManager
+          import android.provider.Settings
 
-          /* ---------- боковая панель ---------- */
-          .side { position: relative; z-index: 2; margin: 4px 0 16px 14px; border-radius: 28px; padding: 14px 8px; display: flex; flex-direction: column; gap: 6px; align-items: center; }
-          .nav { width: 68px; padding: 10px 0 8px; border-radius: 18px; display: grid; justify-items: center; gap: 5px; font-size: 11px; color: var(--muted); transition: background .15s, color .15s; }
-          .nav svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-          .nav:hover { background: rgba(228,38,47,.06); }
-          .nav[aria-current="page"] { background: rgba(228,38,47,.10); color: var(--red-deep); font-weight: 600; }
-          .side .grow { flex: 1; }
+          /** Чтение и запись системной настройки «Частный DNS» (нужно разрешение WRITE_SECURE_SETTINGS). */
+          object PrivateDns {
+              private const val KEY_MODE = "private_dns_mode"
+              private const val KEY_SPEC = "private_dns_specifier"
+              private const val PREFS = "dnspicker"
+              private const val P_SAVED = "pd_saved"
+              private const val P_PREV_MODE = "pd_prev_mode"
+              private const val P_PREV_SPEC = "pd_prev_spec"
 
-          /* ---------- основное ---------- */
-          main { position: relative; z-index: 1; padding: 4px 30px 24px 20px; display: grid; grid-template-rows: auto 1fr auto; gap: 16px; min-height: 0; }
+              fun hasPermission(ctx: Context): Boolean =
+                  ctx.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) ==
+                      PackageManager.PERMISSION_GRANTED
 
-          /* главная карточка */
-          .hero {
-            position: relative; overflow: hidden; border-radius: 36px; padding: 30px 36px; color: #fff;
-            display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 24px; min-height: 206px;
-            background: linear-gradient(135deg, #FF4B55 0%, #DB1E29 52%, #A80F1A 100%);
-            box-shadow: 0 30px 60px -28px rgba(168,15,26,.75), 0 1px 0 rgba(255,255,255,.5) inset;
+              fun mode(ctx: Context): String? = Settings.Global.getString(ctx.contentResolver, KEY_MODE)
+
+              fun specifier(ctx: Context): String? = Settings.Global.getString(ctx.contentResolver, KEY_SPEC)
+
+              /** Хост, прописанный сейчас в «Частном DNS» (только в режиме hostname), иначе null. */
+              fun activeHost(ctx: Context): String? {
+                  if (mode(ctx) != "hostname") return null
+                  val spec = specifier(ctx)
+                  return if (spec.isNullOrEmpty()) null else spec
+              }
+
+              fun setHost(ctx: Context, host: String): Boolean {
+                  return try {
+                      val cr = ctx.contentResolver
+                      val a = Settings.Global.putString(cr, KEY_SPEC, host)
+                      val b = Settings.Global.putString(cr, KEY_MODE, "hostname")
+                      a && b
+                  } catch (e: SecurityException) {
+                      false
+                  }
+              }
+
+              fun setMode(ctx: Context, mode: String): Boolean {
+                  return try {
+                      Settings.Global.putString(ctx.contentResolver, KEY_MODE, mode)
+                  } catch (e: SecurityException) {
+                      false
+                  }
+              }
+
+              /** Запоминаем прежнее значение, чтобы вернуть его при отключении. Только один раз. */
+              fun rememberPrevious(ctx: Context) {
+                  val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                  if (p.getBoolean(P_SAVED, false)) return
+                  p.edit()
+                      .putBoolean(P_SAVED, true)
+                      .putString(P_PREV_MODE, mode(ctx))
+                      .putString(P_PREV_SPEC, specifier(ctx))
+                      .apply()
+              }
+
+              fun restorePrevious(ctx: Context) {
+                  val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                  val saved = p.getBoolean(P_SAVED, false)
+                  val prevMode = if (saved) p.getString(P_PREV_MODE, null) else null
+                  val prevSpec = if (saved) p.getString(P_PREV_SPEC, null) else null
+                  if (prevMode == "hostname" && !prevSpec.isNullOrEmpty()) {
+                      setHost(ctx, prevSpec)
+                  } else {
+                      setMode(ctx, prevMode ?: "opportunistic")
+                  }
+                  p.edit().putBoolean(P_SAVED, false).apply()
+              }
           }
-          .hero::before { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 90% at 8% -20%, rgba(255,255,255,.42), transparent 55%); pointer-events: none; }
-          .hero::after { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 1px solid rgba(255,255,255,.38); pointer-events: none; }
-          .ripples { position: absolute; right: 74px; top: 50%; width: 0; height: 0; pointer-events: none; }
-          .ripples i { position: absolute; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.28); transform: translate(-50%, -50%);
+          EOF_FILE
+          cat > dnspicker/app/src/main/java/com/example/dnspicker/WatchService.kt <<'EOF_FILE'
+          package com.example.dnspicker
+
+          import android.app.Service
+          import android.content.Intent
+          import android.content.pm.ServiceInfo
+          import android.os.Build
+          import android.os.IBinder
+          import java.util.concurrent.ExecutorService
+          import java.util.concurrent.Executors
+          import java.util.concurrent.atomic.AtomicBoolean
+
+          /**
+           * Режим «Частный DNS» без VPN. Служба прописывает выбранный хост в системные настройки
+           * и, если включено автопереключение, следит за ним: при сбое ищет следующий рабочий сервер.
+           * Работает как служба переднего плана, иначе Android остановит её в фоне.
+           */
+          class WatchService : Service() {
+
+              private val control: ExecutorService = Executors.newSingleThreadExecutor()
+              private var watchdog: Thread? = null
+              private val scanning = AtomicBoolean(false)
+              private val pacer by lazy { Pacer(this) }
+
+              @Volatile
+              private var autoMode = false
+
+              @Volatile
+              private var domain = "google.com"
+
+              @Volatile
+              private var servers: List<String> = emptyList()
+
+              @Volatile
+              private var ourHost: String? = null
+
+              override fun onBind(intent: Intent?): IBinder? = null
+
+              override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+                  goForeground()
+                  if (intent == null) {
+                      control.execute { stopAll(false, null) }
+                      return START_NOT_STICKY
+                  }
+                  when (intent.action) {
+                      ACTION_STOP -> {
+                          control.execute { stopAll(true, null) }
+                          return START_NOT_STICKY
+                      }
+                      ACTION_NEXT -> {
+                          control.execute {
+                              switchServer(ourHost ?: PrivateDns.activeHost(this), true, false)
+                          }
+                          return START_NOT_STICKY
+                      }
+                      ACTION_SET_AUTO -> {
+                          readConfig(intent)
+                          control.execute { applyAuto() }
+                          return START_NOT_STICKY
+                      }
+                  }
+                  val host = intent.getStringExtra(EXTRA_HOST)
+                  if (host.isNullOrEmpty()) {
+                      control.execute { stopAll(false, null) }
+                      return START_NOT_STICKY
+                  }
+                  readConfig(intent)
+                  note = null
+                  control.execute { applyHost(host) }
+                  return START_NOT_STICKY
+              }
+
+              private fun readConfig(i: Intent) {
+                  i.getStringExtra(DnsVpnService.EXTRA_DOMAIN)?.let { domain = it }
+                  i.getStringArrayListExtra(DnsVpnService.EXTRA_LIST)?.let { servers = it.toList() }
+                  autoMode = i.getBooleanExtra(DnsVpnService.EXTRA_AUTO, autoMode)
+              }
+
+              private fun applyHost(host: String) {
+                  if (!PrivateDns.hasPermission(this)) {
+                      lastError = "нет разрешения WRITE_SECURE_SETTINGS"
+                      notifyChanged()
+                      stopAll(false, null)
+                      return
+                  }
+                  PrivateDns.rememberPrevious(this)
+                  if (PrivateDns.setHost(this, host)) {
+                      ourHost = host
+                      lastError = null
+                  } else {
+                      lastError = "не удалось записать настройку"
+                  }
+                  updateNotification()
+                  notifyChanged()
+                  if (autoMode && ourHost != null) startWatchdog()
+              }
+
+              private fun applyAuto() {
+                  if (autoMode) {
+                      if (ourHost == null) ourHost = PrivateDns.activeHost(this)
+                      if (ourHost != null) {
+                          startWatchdog()
+                      } else {
+                          stopAll(false, null)
+                      }
+                  } else {
+                      // автопереключение выключено: слежение не нужно, настройка остаётся как есть
+                      stopAll(false, null)
+                  }
+              }
+
+              // ---------- слежение и автопереключение ----------
+
+              private fun startWatchdog() {
+                  if (watchdog?.isAlive == true) return
+                  pacer.start()
+                  val t = Thread {
+                      var fails = 0
+                      var okStreak = 0
+                      try {
+                          while (autoMode) {
+                              pacer.pause(okStreak, fails > 0)
+                              if (!autoMode) break
+                              val cur = PrivateDns.activeHost(this)
+                              val mine = ourHost
+                              if (cur == null && mine == null) {
+                                  control.execute { failover(null) }
+                              } else if (cur == null || !cur.equals(mine, ignoreCase = true)) {
+                                  control.execute {
+                                      stopAll(false, "Настройку изменили вручную, слежение остановлено")
+                                  }
+                                  break
+                              } else if (DnsChecker.checkDot(cur, domain) != null) {
+                                  fails = 0
+                                  okStreak++
+                              } else {
+                                  okStreak = 0
+                                  fails++
+                                  if (fails >= 2) {
+                                      fails = 0
+                                      control.execute { failover(cur) }
+                                  }
+                              }
+                          }
+                      } catch (e: Exception) {
+                          // поток остановлен
+                      }
+                  }
+                  t.isDaemon = true
+                  t.start()
+                  watchdog = t
+              }
+
+              private fun stopWatchdog() {
+                  pacer.stop()
+                  watchdog?.interrupt()
+                  watchdog = null
+              }
+
+              private fun failover(failed: String?) = switchServer(failed, false, true)
+
+              /**
+               * Ищет рабочий DoT-хост и прописывает его.
+               * rotate = true: кнопка «Следующий DNS», поиск идёт по кругу после текущего сервера.
+               * rotate = false: автопереключение, поиск с начала списка, упавший сервер проверяется последним.
+               * requireAuto = true: работает только пока включено автопереключение.
+               */
+              private fun switchServer(current: String?, rotate: Boolean, requireAuto: Boolean) {
+                  if (requireAuto && !autoMode) return
+                  if (!scanning.compareAndSet(false, true)) return
+                  try {
+                      val source: List<String> = if (servers.isEmpty()) AppConfig.servers(this) else servers
+                      val list = source.filter { DnsChecker.isHostname(it) && !DnsChecker.isIpLiteral(it) }
+                      if (list.isEmpty()) {
+                          note = "В списке нет DoT-хостов для этого режима"
+                          notifyChanged()
+                          return
+                      }
+                      note = if (rotate) {
+                          "Ищу следующий рабочий DNS…"
+                      } else if (current != null) {
+                          AppConfig.label(this, current) + " не отвечает, ищу другой…"
+                      } else {
+                          "Ищу рабочий DNS…"
+                      }
+                      // на время поиска возвращаем обычный DNS, чтобы работали разрешение имён и проверка
+                      ourHost = null
+                      PrivateDns.setMode(this, "opportunistic")
+                      updateNotification()
+                      notifyChanged()
+                      val order = if (rotate && current != null && list.contains(current)) {
+                          val i = list.indexOf(current)
+                          list.subList(i + 1, list.size) + list.subList(0, i + 1)
+                      } else {
+                          list.filter { it != current } + listOfNotNull(current)
+                      }
+                      for (h in order) {
+                          if (requireAuto && !autoMode) return
+                          if (DnsChecker.checkDot(h, domain) != null) {
+                              if (PrivateDns.setHost(this, h)) {
+                                  ourHost = h
+                                  note = if (rotate) "Переключено на " + AppConfig.label(this, h) else "Автопереключение: теперь " + AppConfig.label(this, h)
+                                  if (h != current) Notifs.event(this, note ?: "")
+                              } else {
+                                  note = "Не удалось записать настройку"
+                              }
+                              updateNotification()
+                              notifyChanged()
+                              return
+                          }
+                      }
+                     
