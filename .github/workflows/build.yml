@@ -2223,4 +2223,717 @@ jobs:
                               return
                           }
                       }
-                     
+                      note = "Рабочих серверов не найдено" +
+                          (if (requireAuto) ", повторю позже" else "")
+                      updateNotification()
+                      notifyChanged()
+                      Notifs.event(this, note ?: "")
+                  } finally {
+                      scanning.set(false)
+                  }
+              }
+
+              private fun stopAll(restore: Boolean, message: String?) {
+                  autoMode = false
+                  stopWatchdog()
+                  if (restore && PrivateDns.hasPermission(this)) PrivateDns.restorePrevious(this)
+                  ourHost = null
+                  note = message
+                  notifyChanged()
+                  stopForeground(Service.STOP_FOREGROUND_REMOVE)
+                  Notifs.refreshTile(this)
+                  stopSelf()
+              }
+
+              override fun onDestroy() {
+                  autoMode = false
+                  stopWatchdog()
+                  control.shutdownNow()
+                  super.onDestroy()
+              }
+
+              // ---------- уведомление ----------
+
+              private fun statusLine(): String {
+                  val host = PrivateDns.activeHost(this)
+                  if (host != null) return "Частный DNS: " + AppConfig.label(this, host)
+                  return note ?: "Слежение за DNS"
+              }
+
+              private fun goForeground() {
+                  val n = Notifs.status(
+                      this, statusLine(), WatchService::class.java, ACTION_STOP, ACTION_NEXT, true
+                  )
+                  if (Build.VERSION.SDK_INT >= 34) {
+                      startForeground(Notifs.ID_STATUS, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+                  } else {
+                      startForeground(Notifs.ID_STATUS, n)
+                  }
+              }
+
+              private fun updateNotification() {
+                  Notifs.showStatus(
+                      this, statusLine(), WatchService::class.java, ACTION_STOP, ACTION_NEXT, true
+                  )
+                  Notifs.refreshTile(this)
+              }
+
+              companion object {
+                  const val EXTRA_HOST = "host"
+                  const val ACTION_STOP = "com.example.dnspicker.PD_STOP"
+                  const val ACTION_NEXT = "com.example.dnspicker.PD_NEXT"
+                  const val ACTION_SET_AUTO = "com.example.dnspicker.PD_SET_AUTO"
+
+                  @Volatile
+                  var lastError: String? = null
+
+                  @Volatile
+                  var note: String? = null
+
+                  @Volatile
+                  var listener: (() -> Unit)? = null
+
+                  private fun notifyChanged() {
+                      listener?.invoke()
+                  }
+              }
+          }
+          EOF_FILE
+          cat > dnspicker/app/src/main/java/com/example/dnspicker/AppConfig.kt <<'EOF_FILE'
+          package com.example.dnspicker
+
+          import android.content.Context
+          import android.content.Intent
+          import android.content.SharedPreferences
+
+          /** Общие настройки приложения: их читают и интерфейс, и службы, и плитка в шторке. */
+          object AppConfig {
+              /** Адрес панели E.X.P.O (список прокси для Telegram). */
+              const val SERVER = "http://115.186.2.134:8787"
+
+              private const val PREFS = "dnspicker"
+              private const val KEY_MODE = "mode"
+              private const val KEY_DOMAIN = "domain"
+              private const val KEY_AUTO = "auto"
+              private const val KEY_LAST = "last_dns"
+
+              fun prefs(ctx: Context): SharedPreferences =
+                  ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+              fun mode(ctx: Context): String = prefs(ctx).getString(KEY_MODE, "vpn") ?: "vpn"
+
+              fun domain(ctx: Context): String = prefs(ctx).getString(KEY_DOMAIN, "google.com") ?: "google.com"
+
+              fun auto(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_AUTO, true)
+
+              fun lastDns(ctx: Context): String? = prefs(ctx).getString(KEY_LAST, null)
+
+              fun setLastDns(ctx: Context, dns: String) {
+                  prefs(ctx).edit().putString(KEY_LAST, dns).apply()
+              }
+
+              /** Встроенный список серверов. Хранится в закодированном виде и в интерфейсе не показывается. */
+              fun servers(ctx: Context): ArrayList<String> {
+                  val out = ArrayList<String>()
+                  try {
+                      val bytes = android.util.Base64.decode(BLOB, android.util.Base64.DEFAULT)
+                      for (i in bytes.indices) bytes[i] = (bytes[i].toInt() xor KEY[i % KEY.size].toInt()).toByte()
+                      for (t in String(bytes, Charsets.UTF_8).split('\n')) {
+                          if (t.isEmpty() || out.contains(t)) continue
+                          if (DnsChecker.isIpLiteral(t) || DnsChecker.isHostname(t)) out.add(t)
+                      }
+                  } catch (e: Exception) {
+                      // список повреждён: вернём пустой
+                  }
+                  return out
+              }
+
+              /** Название сервера для показа человеку: настоящий адрес не выводится. */
+              fun label(ctx: Context, server: String?): String {
+                  if (server == null) return ""
+                  val i = servers(ctx).indexOfFirst { it.equals(server, ignoreCase = true) }
+                  return if (i >= 0) "Сервер " + (i + 1) else "Сервер"
+              }
+
+              private val KEY = byteArrayOf(100, 110, 115, 112, 49, 99, 107)
+              private const val BLOB =
+                  "AAAAXlUCDAUDGl5DFmEXFx0THwEOHgMWClkCHkoNHB07BwUXQBgVSAwFAQoS" +
+                  "CR8RHm4JFh9ZCg8BQAEFOwcFF0AQH1wQGEoBHRU7BwUXQB4RVgoIAAAAXkMW" +
+                  "YQAAAF5GDxkRHV0TVwdhAAAAXkMWBQMPBxUfER5uFhEfSU4PCh1dAkRpDwod" +
+                  "XR1QDxxKAhoeWmkPCh1dFF8QRgUHXQJEaQgCQBceQk4KDUABBTsHBRdAEgNF" +
+                  "EQoHDwdeQxZhXEBLXglNU25WXUgfV0VQZEJeAE1aSl95QR9TRVRAQnoITVJK" +
+                  "V11JO1JfXUBCQQNNWlVcXUEAUWFWXkteB1RFVlxBXgNRWW5XR14AV1tKX0de" +
+                  "AFdhU1ldSAlNU0pWeUEJVkVWXEteAFVTSlc="
+
+              /** Сервер, который сейчас реально используется, в текущем режиме. */
+              fun activeServer(ctx: Context): String? =
+                  if (mode(ctx) == "pdns") PrivateDns.activeHost(ctx) else DnsVpnService.activeDns
+
+              /** Добавляет в запуск службы домен проверки, список серверов и флаг автопереключения. */
+              fun configure(i: Intent, ctx: Context): Intent {
+                  i.putExtra(DnsVpnService.EXTRA_DOMAIN, domain(ctx))
+                  i.putStringArrayListExtra(DnsVpnService.EXTRA_LIST, servers(ctx))
+                  i.putExtra(DnsVpnService.EXTRA_AUTO, auto(ctx))
+                  return i
+              }
+          }
+          EOF_FILE
+          cat > dnspicker/app/src/main/res/xml/network_security.xml <<'EOF_FILE'
+          <?xml version="1.0" encoding="utf-8"?>
+          <network-security-config>
+              <base-config cleartextTrafficPermitted="false" />
+              <!-- Наш сервер панели пока работает по http. Когда будет домен с https, этот блок можно удалить. -->
+              <domain-config cleartextTrafficPermitted="true">
+                  <domain includeSubdomains="false">115.186.2.134</domain>
+              </domain-config>
+          </network-security-config>
+          EOF_FILE
+          cat > dnspicker/app/src/main/java/com/example/dnspicker/Pacer.kt <<'EOF_FILE'
+          package com.example.dnspicker
+
+          import android.content.BroadcastReceiver
+          import android.content.Context
+          import android.content.Intent
+          import android.content.IntentFilter
+          import android.os.PowerManager
+          import java.util.concurrent.TimeUnit
+          import java.util.concurrent.atomic.AtomicBoolean
+          import java.util.concurrent.locks.ReentrantLock
+
+          /**
+           * Темп проверок для экономии батареи: пока экран выключен, сервер проверяется редко,
+           * при включении экрана проверка проходит сразу, при сбое повторяется чаще.
+           */
+          class Pacer(private val ctx: Context) {
+              private val lock = ReentrantLock()
+              private val cond = lock.newCondition()
+              private val started = AtomicBoolean(false)
+              private val receiver = object : BroadcastReceiver() {
+                  override fun onReceive(c: Context?, i: Intent?) {
+                      if (i?.action == Intent.ACTION_SCREEN_ON) wake()
+                  }
+              }
+
+              fun start() {
+                  if (!started.compareAndSet(false, true)) return
+                  try {
+                      ctx.registerReceiver(receiver, IntentFilter(Intent.ACTION_SCREEN_ON))
+                  } catch (e: Exception) {
+                      started.set(false)
+                  }
+              }
+
+              fun stop() {
+                  if (started.compareAndSet(true, false)) {
+                      try {
+                          ctx.unregisterReceiver(receiver)
+                      } catch (e: Exception) {
+                      }
+                  }
+                  wake()
+              }
+
+              fun wake() {
+                  lock.lock()
+                  try {
+                      cond.signalAll()
+                  } finally {
+                      lock.unlock()
+                  }
+              }
+
+              /** Ждёт до следующей проверки. okStreak: сколько проверок подряд прошли успешно. */
+              fun pause(okStreak: Int, failing: Boolean) {
+                  val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
+                  val ms = when {
+                      failing -> 10_000L
+                      !pm.isInteractive -> 600_000L
+                      okStreak < 3 -> 30_000L
+                      else -> 120_000L
+                  }
+                  lock.lock()
+                  try {
+                      cond.await(ms, TimeUnit.MILLISECONDS)
+                  } finally {
+                      lock.unlock()
+                  }
+              }
+          }
+          EOF_FILE
+          cat > dnspicker/app/src/main/res/drawable/ic_launcher_bg.xml <<'EOF_FILE'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              xmlns:aapt="http://schemas.android.com/aapt"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path android:pathData="M0,0h108v108h-108z">
+                  <aapt:attr name="android:fillColor">
+                      <gradient
+                          android:startX="0" android:startY="0" android:endX="108" android:endY="108"
+                          android:type="linear">
+                          <item android:color="#FF4B55" android:offset="0" />
+                          <item android:color="#DB1E29" android:offset="0.55" />
+                          <item android:color="#A80F1A" android:offset="1" />
+                      </gradient>
+                  </aapt:attr>
+              </path>
+          </vector>
+          EOF_FILE
+          cat > dnspicker/app/src/main/res/drawable/ic_launcher_fg.xml <<'EOF_FILE'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              xmlns:aapt="http://schemas.android.com/aapt"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path
+                  android:pathData="M65.7,41.03 A19,19 0 1 1 42.3,41.03"
+                  android:strokeColor="#FFFFFF"
+                  android:strokeWidth="5"
+                  android:strokeLineCap="round" />
+              <path
+                  android:pathData="M54,31.5 L54,52"
+                  android:strokeColor="#FFFFFF"
+                  android:strokeWidth="5"
+                  android:strokeLineCap="round" />
+              <path
+                  android:pathData="M84,54 A30,30 0 1 1 24,54 A30,30 0 1 1 84,54"
+                  android:strokeColor="#59FFFFFF"
+                  android:strokeWidth="1.6" />
+          </vector>
+          EOF_FILE
+          cat > dnspicker/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF_FILE'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@drawable/ic_launcher_bg" />
+              <foreground android:drawable="@drawable/ic_launcher_fg" />
+              <monochrome android:drawable="@drawable/ic_launcher_fg" />
+          </adaptive-icon>
+          EOF_FILE
+          cat > dnspicker/app/src/main/res/mipmap-mdpi/ic_launcher.xml <<'EOF_FILE'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              xmlns:aapt="http://schemas.android.com/aapt"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path android:pathData="M30,6 H78 A24,24 0 0 1 102,30 V78 A24,24 0 0 1 78,102 H30 A24,24 0 0 1 6,78 V30 A24,24 0 0 1 30,6 Z">
+                  <aapt:attr name="android:fillColor">
+                      <gradient
+                          android:startX="0" android:startY="0" android:endX="108" android:endY="108"
+                          android:type="linear">
+                          <item android:color="#FF4B55" android:offset="0" />
+                          <item android:color="#DB1E29" android:offset="0.55" />
+                          <item android:color="#A80F1A" android:offset="1" />
+                      </gradient>
+                  </aapt:attr>
+              </path>
+              <path
+                  android:pathData="M65.7,41.03 A19,19 0 1 1 42.3,41.03"
+                  android:strokeColor="#FFFFFF"
+                  android:strokeWidth="5"
+                  android:strokeLineCap="round" />
+              <path
+                  android:pathData="M54,31.5 L54,52"
+                  android:strokeColor="#FFFFFF"
+                  android:strokeWidth="5"
+                  android:strokeLineCap="round" />
+              <path
+                  android:pathData="M84,54 A30,30 0 1 1 24,54 A30,30 0 1 1 84,54"
+                  android:strokeColor="#59FFFFFF"
+                  android:strokeWidth="1.6" />
+          </vector>
+          EOF_FILE
+          cat > dnspicker/app/src/main/java/com/example/dnspicker/TgSyncJob.kt <<'EOF_FILE'
+          package com.example.dnspicker
+
+          import android.app.job.JobInfo
+          import android.app.job.JobParameters
+          import android.app.job.JobScheduler
+          import android.app.job.JobService
+          import android.content.ComponentName
+          import android.content.Context
+
+          /** Обновляет список прокси для Telegram раз в несколько часов, когда есть сеть и батарея не на нуле. */
+          class TgSyncJob : JobService() {
+              override fun onStartJob(params: JobParameters?): Boolean {
+                  Thread {
+                      try {
+                          TgProxies.fetch(applicationContext)
+                      } finally {
+                          jobFinished(params, false)
+                      }
+                  }.start()
+                  return true
+              }
+
+              override fun onStopJob(params: JobParameters?): Boolean = true
+
+              companion object {
+                  private const val ID = 4711
+
+                  fun schedule(ctx: Context) {
+                      try {
+                          val js = ctx.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
+                          if (js.allPendingJobs.any { it.id == ID }) return
+                          val info = JobInfo.Builder(ID, ComponentName(ctx, TgSyncJob::class.java))
+                              .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                              .setRequiresBatteryNotLow(true)
+                              .setPeriodic(3 * 60 * 60 * 1000L)
+                              .build()
+                          js.schedule(info)
+                      } catch (e: Exception) {
+                          // не критично: список обновится при открытии приложения
+                      }
+                  }
+              }
+          }
+          EOF_FILE
+          cat > dnspicker/app/src/main/java/com/example/dnspicker/TgProxies.kt <<'EOF_FILE'
+          package com.example.dnspicker
+
+          import android.content.Context
+          import org.json.JSONObject
+          import java.net.HttpURLConnection
+          import java.net.URL
+
+          /** Список прокси для Telegram с нашего сервера. Хранится в памяти приложения, обновляется в фоне. */
+          object TgProxies {
+              private const val KEY_JSON = "tg_json"
+              private const val KEY_TIME = "tg_time"
+
+              class Item(val link: String, val ms: Int)
+
+              private fun parse(raw: String): List<Item> {
+                  return try {
+                      val arr = JSONObject(raw).getJSONArray("items")
+                      val out = ArrayList<Item>()
+                      for (i in 0 until arr.length()) {
+                          val o = arr.getJSONObject(i)
+                          val u = o.getString("u")
+                          if (u.startsWith("tg://proxy?") && u.length < 600) out.add(Item(u, o.optInt("ms", 0)))
+                      }
+                      out
+                  } catch (e: Exception) {
+                      emptyList()
+                  }
+              }
+
+              fun list(ctx: Context): List<Item> {
+                  val raw = AppConfig.prefs(ctx).getString(KEY_JSON, null) ?: return emptyList()
+                  return parse(raw)
+              }
+
+              /** Сколько миллисекунд назад список обновлялся. Если ни разу, то Long.MAX_VALUE. */
+              fun ageMs(ctx: Context): Long {
+                  val t = AppConfig.prefs(ctx).getLong(KEY_TIME, 0L)
+                  return if (t == 0L) Long.MAX_VALUE else System.currentTimeMillis() - t
+              }
+
+              /** Скачивает свежий список. Пустой ответ не затирает старый список. */
+              fun fetch(ctx: Context): Boolean {
+                  var c: HttpURLConnection? = null
+                  try {
+                      c = URL(AppConfig.SERVER + "/expo/tgproxies.json").openConnection() as HttpURLConnection
+                      c.connectTimeout = 8000
+                      c.readTimeout = 8000
+                      c.requestMethod = "GET"
+                      c.setRequestProperty("Accept", "application/json")
+                      if (c.responseCode != 200) return false
+                      val body = c.inputStream.bufferedReader().use { it.readText() }
+                      if (body.length > 200_000 || parse(body).isEmpty()) return false
+                      AppConfig.prefs(ctx).edit()
+                          .putString(KEY_JSON, body)
+                          .putLong(KEY_TIME, System.currentTimeMillis())
+                          .apply()
+                      return true
+                  } catch (e: Exception) {
+                      return false
+                  } finally {
+                      c?.disconnect()
+                  }
+              }
+          }
+          EOF_FILE
+          cat > dnspicker/app/src/main/java/com/example/dnspicker/Notifs.kt <<'EOF_FILE'
+          package com.example.dnspicker
+
+          import android.app.Notification
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.app.PendingIntent
+          import android.content.ComponentName
+          import android.content.Context
+          import android.content.Intent
+          import android.graphics.drawable.Icon
+          import android.os.Build
+          import android.service.quicksettings.TileService
+
+          /** Все уведомления приложения: постоянный статус с кнопками и разовые события. */
+          object Notifs {
+              const val CH_STATUS = "dns_status"
+              const val CH_EVENTS = "dns_events"
+              const val ID_STATUS = 42
+              const val ID_EVENT = 43
+
+              private fun nm(ctx: Context): NotificationManager =
+                  ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+              fun ensureChannels(ctx: Context) {
+                  if (Build.VERSION.SDK_INT < 26) return
+                  val m = nm(ctx)
+                  m.createNotificationChannel(
+                      NotificationChannel(CH_STATUS, "Статус DNS", NotificationManager.IMPORTANCE_LOW)
+                  )
+                  m.createNotificationChannel(
+                      NotificationChannel(
+                          CH_EVENTS, "События и автопереключение", NotificationManager.IMPORTANCE_DEFAULT
+                      )
+                  )
+              }
+
+              @Suppress("DEPRECATION")
+              private fun builder(ctx: Context, channel: String): Notification.Builder =
+                  if (Build.VERSION.SDK_INT >= 26) {
+                      Notification.Builder(ctx, channel)
+                  } else {
+                      Notification.Builder(ctx)
+                  }
+
+              private fun openApp(ctx: Context): PendingIntent =
+                  PendingIntent.getActivity(
+                      ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+                  )
+
+              private fun actionIntent(
+                  ctx: Context,
+                  cls: Class<*>,
+                  action: String,
+                  code: Int,
+                  foreground: Boolean
+              ): PendingIntent {
+                  val i = Intent(ctx, cls).setAction(action)
+                  val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                  return if (foreground && Build.VERSION.SDK_INT >= 26) {
+                      PendingIntent.getForegroundService(ctx, code, i, flags)
+                  } else {
+                      PendingIntent.getService(ctx, code, i, flags)
+                  }
+              }
+
+              private fun action(ctx: Context, title: String, pi: PendingIntent): Notification.Action =
+                  Notification.Action.Builder(
+                      Icon.createWithResource(ctx, R.drawable.ic_stat_dns), title, pi
+                  ).build()
+
+              /** Постоянное уведомление со статусом. Кнопки: «Следующий DNS» (если задан nextAction) и «Отключить». */
+              fun status(
+                  ctx: Context,
+                  text: String,
+                  cls: Class<*>,
+                  stopAction: String,
+                  nextAction: String?,
+                  foreground: Boolean
+              ): Notification {
+                  ensureChannels(ctx)
+                  val b = builder(ctx, CH_STATUS)
+                      .setContentTitle("E.X.P.O Mobile")
+                      .setContentText(text)
+                      .setSmallIcon(R.drawable.ic_stat_dns)
+                      .setContentIntent(openApp(ctx))
+                      .setOngoing(true)
+                      .setOnlyAlertOnce(true)
+                  if (nextAction != null) {
+                      b.addAction(
+                          action(ctx, "Следующий DNS", actionIntent(ctx, cls, nextAction, 1, foreground))
+                      )
+                  }
+                  b.addAction(action(ctx, "Отключить", actionIntent(ctx, cls, stopAction, 2, foreground)))
+                  return b.build()
+              }
+
+              fun showStatus(
+                  ctx: Context,
+                  text: String,
+                  cls: Class<*>,
+                  stopAction: String,
+                  nextAction: String?,
+                  foreground: Boolean
+              ) {
+                  try {
+                      nm(ctx).notify(ID_STATUS, status(ctx, text, cls, stopAction, nextAction, foreground))
+                  } catch (e: Exception) {
+                      // без разрешения на уведомления Android просто их не покажет
+                  }
+              }
+
+              fun cancelStatus(ctx: Context) {
+                  try {
+                      nm(ctx).cancel(ID_STATUS)
+                  } catch (e: Exception) {
+                  }
+              }
+
+              /** Разовое уведомление о событии, например об автопереключении. */
+              fun event(ctx: Context, text: String) {
+                  if (text.isEmpty()) return
+                  try {
+                      ensureChannels(ctx)
+                      val n = builder(ctx, CH_EVENTS)
+                          .setContentTitle("E.X.P.O Mobile")
+                          .setContentText(text)
+                          .setStyle(Notification.BigTextStyle().bigText(text))
+                          .setSmallIcon(R.drawable.ic_stat_dns)
+                          .setContentIntent(openApp(ctx))
+                          .setAutoCancel(true)
+                          .setOnlyAlertOnce(true)
+                          .build()
+                      nm(ctx).notify(ID_EVENT, n)
+                  } catch (e: Exception) {
+                  }
+              }
+
+              /** Просит систему обновить плитку в шторке, если она добавлена. */
+              fun refreshTile(ctx: Context) {
+                  try {
+                      TileService.requestListeningState(ctx, ComponentName(ctx, DnsTileService::class.java))
+                  } catch (e: Exception) {
+                  }
+              }
+          }
+          EOF_FILE
+          cat > dnspicker/app/src/main/java/com/example/dnspicker/DnsTileService.kt <<'EOF_FILE'
+          package com.example.dnspicker
+
+          import android.app.PendingIntent
+          import android.content.Intent
+          import android.net.VpnService
+          import android.os.Build
+          import android.os.Handler
+          import android.os.Looper
+          import android.service.quicksettings.Tile
+          import android.service.quicksettings.TileService
+
+          /**
+           * Плитка в шторке быстрых настроек: одно касание включает последний использованный сервер
+           * или отключает DNS. Если нужно разрешение или нет сохранённого сервера, открывает приложение.
+           */
+          class DnsTileService : TileService() {
+
+              override fun onStartListening() {
+                  refresh()
+              }
+
+              override fun onClick() {
+                  if (AppConfig.activeServer(this) != null) {
+                      stopCurrent()
+                  } else {
+                      connectLast()
+                  }
+                  // состояние меняется не мгновенно, поэтому обновляем плитку несколько раз
+                  val h = Handler(Looper.getMainLooper())
+                  h.postDelayed({ refresh() }, 800)
+                  h.postDelayed({ refresh() }, 3000)
+                  h.postDelayed({ refresh() }, 8000)
+              }
+
+              private fun stopCurrent() {
+                  if (AppConfig.mode(this) == "pdns") {
+                      val i = Intent(this, WatchService::class.java).setAction(WatchService.ACTION_STOP)
+                      startForegroundCompat(i)
+                  } else {
+                      startService(
+                          Intent(this, DnsVpnService::class.java).setAction(DnsVpnService.ACTION_STOP)
+                      )
+                  }
+              }
+
+              private fun connectLast() {
+                  val dns = AppConfig.lastDns(this)
+                  if (dns == null) {
+                      openApp()
+                      return
+                  }
+                  if (AppConfig.mode(this) == "pdns") {
+                      if (DnsChecker.isIpLiteral(dns) || !PrivateDns.hasPermission(this)) {
+                          openApp()
+                          return
+                      }
+                      val i = AppConfig.configure(Intent(this, WatchService::class.java), this)
+                          .putExtra(WatchService.EXTRA_HOST, dns)
+                      startForegroundCompat(i)
+                  } else {
+                      if (VpnService.prepare(this) != null) {
+                          openApp()
+                          return
+                      }
+                      val i = AppConfig.configure(Intent(this, DnsVpnService::class.java), this)
+                          .putExtra(DnsVpnService.EXTRA_DNS, dns)
+                      startService(i)
+                  }
+              }
+
+              private fun startForegroundCompat(i: Intent) {
+                  if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
+              }
+
+              private fun refresh() {
+                  val tile = qsTile ?: return
+                  val active = AppConfig.activeServer(this)
+                  tile.state = if (active != null) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+                  tile.label = "E.X.P.O"
+                  if (Build.VERSION.SDK_INT >= 29) {
+                      tile.subtitle = active ?: "Выключено"
+                  }
+                  tile.updateTile()
+              }
+
+              @Suppress("DEPRECATION")
+              private fun openApp() {
+                  val i = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                  if (Build.VERSION.SDK_INT >= 34) {
+                      startActivityAndCollapse(
+                          PendingIntent.getActivity(this, 0, i, PendingIntent.FLAG_IMMUTABLE)
+                      )
+                  } else {
+                      startActivityAndCollapse(i)
+                  }
+              }
+          }
+          EOF_FILE
+          cat > dnspicker/app/src/main/res/drawable/ic_stat_dns.xml <<'EOF_FILE'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp"
+              android:height="24dp"
+              android:viewportWidth="24"
+              android:viewportHeight="24">
+              <path
+                  android:fillColor="#FFFFFFFF"
+                  android:pathData="M12,1L3,5v6c0,5.55 3.84,10.74 9,12 5.16,-1.26 9,-6.45 9,-12V5l-9,-4z" />
+          </vector>
+          EOF_FILE
+
+      - name: Build debug APK
+        working-directory: dnspicker
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Name the APK
+        run: cp dnspicker/app/build/outputs/apk/debug/app-debug.apk EXPO-Mobile.apk
+
+      - name: Save APK as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: EXPO-Mobile-APK
+          path: EXPO-Mobile.apk
+
+      - name: Publish release with APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: E.X.P.O Mobile build ${{ github.run_number }}
+          files: EXPO-Mobile.apk
